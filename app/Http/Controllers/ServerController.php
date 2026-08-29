@@ -18,6 +18,7 @@ use App\Services\ServerCreationService;
 use App\Settings\PterodactylSettings;
 use App\Classes\PterodactylClient;
 use App\Enums\BillingPriority;
+use App\Rules\ValidateEggVariables;
 use App\Settings\GeneralSettings;
 use Exception;
 use Illuminate\Database\Eloquent\Builder;
@@ -132,9 +133,9 @@ class ServerController extends Controller
         $request->validate([
             'name' => 'required|max:191',
             'location' => 'required|exists:locations,id',
-            'egg' => 'required|exists:eggs,id',
+            'egg' => ['required', 'exists:eggs,id', new ValidateEggVariables('egg')],
             'product' => 'required|exists:products,id',
-            'egg_variables' => 'nullable|string',
+            'egg_variables' => 'nullable|json',
             'billing_priority' => ['nullable', new Enum(BillingPriority::class)],
         ]);
 
@@ -249,7 +250,8 @@ class ServerController extends Controller
 
         foreach ($servers as $server) {
             $serverInfo = $this->pterodactyl->getServerAttributes($server->pterodactyl_id);
-            if (!$serverInfo) continue;
+            if (!$serverInfo)
+                continue;
 
             $this->updateServerInfo($server, $serverInfo);
         }
@@ -477,8 +479,10 @@ class ServerController extends Controller
                 $maxMemory = ($pteroNode['memory'] * ($pteroNode['memory_overallocate'] + 100) / 100);
                 $maxDisk = ($pteroNode['disk'] * ($pteroNode['disk_overallocate'] + 100) / 100);
 
-                if ($memoryDiff > $maxMemory - $pteroNode['allocated_resources']['memory'] ||
-                    $diskDiff > $maxDisk - $pteroNode['allocated_resources']['disk']) {
+                if (
+                    $memoryDiff > $maxMemory - $pteroNode['allocated_resources']['memory'] ||
+                    $diskDiff > $maxDisk - $pteroNode['allocated_resources']['disk']
+                ) {
                     $product->doesNotFit = true;
                 }
 

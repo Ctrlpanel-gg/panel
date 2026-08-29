@@ -69,7 +69,7 @@ class PterodactylClient
     {
         Log::Error('PterodactylClient: ' . $message);
         if ($status == 404) {
-            return new HttpException(404,'Resource does not exist on pterodactyl - ' . $message . ' Was a Server deleted from Pterodactyl but not from the Panel? Have an Admin Remove it from the Panel');
+            return new HttpException(404, 'Resource does not exist on pterodactyl - ' . $message . ' Was a Server deleted from Pterodactyl but not from the Panel? Have an Admin Remove it from the Panel');
         }
 
         if ($status == 403) {
@@ -77,11 +77,11 @@ class PterodactylClient
         }
 
         if ($status == 401) {
-            return new HttpException(401,'No pterodactyl token set - ' . $message);
+            return new HttpException(401, 'No pterodactyl token set - ' . $message);
         }
 
         if ($status == 500) {
-            return new HttpException(500,'Pterodactyl server error - ' . $message);
+            return new HttpException(500, 'Pterodactyl server error - ' . $message);
         }
 
         if ($status == 0) {
@@ -89,7 +89,7 @@ class PterodactylClient
         }
 
         if ($status >= 500 && $status < 600) {
-            return new HttpException($status,'Pterodactyl node error (HTTP ' . $status . ') - ' . $message);
+            return new HttpException($status, 'Pterodactyl node error (HTTP ' . $status . ') - ' . $message);
         }
 
         return new Exception('Request Failed, is pterodactyl set-up correctly? - ' . $message);
@@ -312,7 +312,7 @@ class PterodactylClient
      */
     public function createServer(Server $server, Egg $egg, int $allocationId, mixed $eggVariables = null)
     {
-       try {
+        try {
             $response = $this->application->post('application/servers', [
                 'name' => $server->name,
                 'external_id' => $server->id,
@@ -611,18 +611,14 @@ class PterodactylClient
 
     private function getEnvironmentVariables(Egg $egg, $variables)
     {
-        $environment = [];
-        // Support for front-end and api variables format.
         $variables = collect(is_string($variables) ? json_decode($variables, true) : $variables);
+        $requiredVariables = collect($egg->environment)
+            ->filter(function ($variable) {
+                return str_contains($variable['rules'] ?? '', 'required')
+                    && in_array($variable['default_value'] ?? null, [null, ''], true);
+            })
+            ->pluck('env_variable');
 
-        foreach ($egg->environment as $envVariable) {
-            if ($envVariable['default_value'] !== null && $envVariable['default_value'] !== '') {
-                $environment[$envVariable['env_variable']] = $envVariable['default_value'];
-            }
-        }
-
-        $environment = array_merge($environment, $variables->toArray());
-
-        return $environment;
+        return $variables->only($requiredVariables)->toArray();
     }
 }

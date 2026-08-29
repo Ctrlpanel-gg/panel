@@ -10,6 +10,12 @@ use Illuminate\Support\Facades\DB;
 
 class ValidateEggVariables implements DataAwareRule, ValidationRule
 {
+    public function __construct(
+        private string $eggField = 'egg_id',
+        private string $variablesField = 'egg_variables',
+    ) {
+    }
+
     /**
      * All of the data under validation.
      *
@@ -34,7 +40,7 @@ class ValidateEggVariables implements DataAwareRule, ValidationRule
      */
     public function validate(string $attribute, mixed $value, Closure $fail): void
     {
-        $egg = DB::table('eggs')->where('id', $this->data['egg_id'])->first();
+        $egg = DB::table('eggs')->where('id', $this->data[$this->eggField] ?? null)->first();
 
         if (!$egg) {
             $fail("The selected egg is invalid.");
@@ -42,20 +48,41 @@ class ValidateEggVariables implements DataAwareRule, ValidationRule
             return;
         }
 
-        $environment = collect(json_decode($egg->environment, true));
-
-        $environment = $environment->filter(function ($item) {
-            return str_contains($item['rules'], 'required') && ($item['default_value'] === '' || $item['default_value'] === null);
+        $environment = collect(json_decode($egg->environment, true))->keyBy('env_variable');
+        $allowedVariables = $environment->filter(function ($variable) {
+            return str_contains($variable['rules'] ?? '', 'required')
+                && in_array($variable['default_value'] ?? null, [null, ''], true);
         });
+        $eggVariables = $this->data[$this->variablesField] ?? [];
 
-        if (!$environment->isEmpty()) {
-            $eggVariables = collect($this->data['egg_variables'] ?? []);
+        if (is_string($eggVariables)) {
+            $eggVariables = json_decode($eggVariables, true);
+        }
 
-            foreach ($environment as $envVariable) {
-                $this->validateVariableRules($envVariable, $eggVariables->get($envVariable['env_variable']), $fail);
-            }
+        if (!is_array($eggVariables)) {
+            $fail('The egg variables must be a valid object.');
 
             return;
+        }
+
+        foreach ($eggVariables as $envVariable => $submittedValue) {
+            $definition = $environment->get($envVariable);
+
+            if (!$allowedVariables->has($envVariable)) {
+                $fail("The egg variable [{$envVariable}] cannot be submitted.");
+
+                continue;
+            }
+
+            $this->validateVariableRules($definition, $submittedValue, $fail);
+        }
+
+        $requiredVariables = $allowedVariables;
+
+        foreach ($requiredVariables as $envVariable) {
+            if (!array_key_exists($envVariable['env_variable'], $eggVariables)) {
+                $this->validateVariableRules($envVariable, null, $fail);
+            }
         }
     }
 
