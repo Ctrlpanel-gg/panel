@@ -7,11 +7,12 @@ use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\QueryException;
+use Illuminate\Validation\ValidationException;
 use Spatie\Activitylog\LogOptions;
 use Spatie\Activitylog\Models\Activity;
 use Spatie\Activitylog\Traits\CausesActivity;
 use Spatie\Activitylog\Traits\LogsActivity;
-use Exception;
 
 /**
  * Class Voucher
@@ -151,7 +152,7 @@ class Voucher extends Model
      * @param  User  $user
      * @return float
      *
-     * @throws Exception
+     * @throws ValidationException
      */
     public function redeem(User $user)
     {
@@ -165,7 +166,14 @@ class Voucher extends Model
             if ($voucherSettings->delete_voucher_on_uses_reached && $this->used >= $this->uses) {
                 $this->delete();
             }
-        } catch (Exception $exception) {
+        } catch (QueryException $exception) {
+            //duplicate redemption blocked by the unique constraint
+            if ($this->users()->where('id', '=', $user->id)->exists()) {
+                throw ValidationException::withMessages([
+                    'code' => __('You already redeemed this voucher code'),
+                ]);
+            }
+
             throw $exception;
         }
 

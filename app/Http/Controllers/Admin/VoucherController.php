@@ -16,6 +16,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class VoucherController extends Controller
@@ -161,36 +162,47 @@ class VoucherController extends Controller
             'code' => 'required|exists:vouchers,code',
         ]);
 
-        //get voucher by code
-        $voucher = Voucher::where('code', '=', $request->input('code'))->firstOrFail();
+        $user = $request->user();
+        $code = $request->input('code');
 
-        //extra validations
-        if ($voucher->getStatus() == 'USES_LIMIT_REACHED') {
-            throw ValidationException::withMessages([
-                'code' => __('This voucher has reached the maximum amount of uses'),
-            ]);
-        }
+        //Run the redeem flow in a transaction with a row lock on the voucher
+        $voucher = DB::transaction(function () use ($user, $code, $general_settings) {
+            //get voucher by code
+            $voucher = Voucher::where('code', '=', $code)->lockForUpdate()->firstOrFail();
 
-        if ($voucher->getStatus() == 'EXPIRED') {
-            throw ValidationException::withMessages([
-                'code' => __('This voucher has expired'),
-            ]);
-        }
+            //extra validations
+            if ($voucher->getStatus() == 'USES_LIMIT_REACHED') {
+                throw ValidationException::withMessages([
+                    'code' => __('This voucher has reached the maximum amount of uses'),
+                ]);
+            }
 
-        if (! $request->user()->vouchers()->where('id', '=', $voucher->id)->get()->isEmpty()) {
-            throw ValidationException::withMessages([
-                'code' => __('You already redeemed this voucher code'),
-            ]);
-        }
+            if ($voucher->getStatus() == 'EXPIRED') {
+                throw ValidationException::withMessages([
+                    'code' => __('This voucher has expired'),
+                ]);
+            }
 
-        if ($request->user()->credits + $voucher->credits >= 99999999) {
-            throw ValidationException::withMessages([
-                'code' => "You can't redeem this voucher because you would exceed the  limit of " . $general_settings->credits_display_name,
-            ]);
-        }
+            if ($user->vouchers()->where('id', '=', $voucher->id)->exists()) {
+                throw ValidationException::withMessages([
+                    'code' => __('You already redeemed this voucher code'),
+                ]);
+            }
 
-        //redeem voucher
-        $voucher->redeem($request->user());
+            //re-read the user inside the lock
+            $userCredits = $user->fresh()->credits;
+
+            if ($userCredits + $voucher->credits >= 99999999) {
+                throw ValidationException::withMessages([
+                    'code' => "You can't redeem this voucher because you would exceed the  limit of " . $general_settings->credits_display_name,
+                ]);
+            }
+
+            //redeem voucher
+            $voucher->redeem($user);
+
+            return $voucher;
+        });
 
         event(new UserUpdateCreditsEvent($request->user()));
 
