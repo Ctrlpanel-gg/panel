@@ -53,7 +53,11 @@ class ValidateEggVariables implements DataAwareRule, ValidationRule
             return str_contains($variable['rules'] ?? '', 'required')
                 && in_array($variable['default_value'] ?? null, [null, ''], true);
         });
-        $eggVariables = $this->data[$this->variablesField] ?? [];
+        $eggVariables = $this->data[$this->variablesField] ?? null;
+
+        if ($eggVariables === '' || $eggVariables === null) {
+            $eggVariables = [];
+        }
 
         if (is_string($eggVariables)) {
             $eggVariables = json_decode($eggVariables, true);
