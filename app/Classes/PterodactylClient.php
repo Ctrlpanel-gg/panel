@@ -612,6 +612,7 @@ class PterodactylClient
     private function getEnvironmentVariables(Egg $egg, $variables)
     {
         $variables = collect(is_string($variables) ? json_decode($variables, true) : $variables);
+
         $requiredVariables = collect($egg->environment)
             ->filter(function ($variable) {
                 return str_contains($variable['rules'] ?? '', 'required')
@@ -619,6 +620,12 @@ class PterodactylClient
             })
             ->pluck('env_variable');
 
-        return $variables->only($requiredVariables)->toArray();
+        $defaults = collect($egg->environment)
+            ->reject(function ($variable) {
+                return in_array($variable['default_value'] ?? null, [null, ''], true);
+            })
+            ->pluck('default_value', 'env_variable');
+
+        return $defaults->merge($variables->only($requiredVariables))->all();
     }
 }
