@@ -81,11 +81,9 @@ class ValidateEggVariables implements DataAwareRule, ValidationRule
             $this->validateVariableRules($definition, $submittedValue, $fail);
         }
 
-        $requiredVariables = $allowedVariables;
-
-        foreach ($requiredVariables as $envVariable) {
-            if (!array_key_exists($envVariable['env_variable'], $eggVariables)) {
-                $this->validateVariableRules($envVariable, null, $fail);
+        foreach ($allowedVariables as $definition) {
+            if (!array_key_exists($definition['env_variable'], $eggVariables)) {
+                $this->validateVariableRules($definition, null, $fail);
             }
         }
     }
