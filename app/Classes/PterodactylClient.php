@@ -2,6 +2,7 @@
 
 namespace App\Classes;
 
+use App\Helpers\EggVariableHelper;
 use App\Models\Pterodactyl\Egg;
 use App\Models\Pterodactyl\Nest;
 use App\Models\Pterodactyl\Node;
@@ -613,19 +614,11 @@ class PterodactylClient
     {
         $variables = collect(is_string($variables) ? json_decode($variables, true) : $variables);
 
-        $requiredVariables = collect($egg->environment)
-            ->filter(function ($variable) {
-                return str_contains($variable['rules'] ?? '', 'required')
-                    && in_array($variable['default_value'] ?? null, [null, ''], true);
-            })
-            ->pluck('env_variable');
+        $defaults = EggVariableHelper::defaultValues($egg->environment);
 
-        $defaults = collect($egg->environment)
-            ->reject(function ($variable) {
-                return in_array($variable['default_value'] ?? null, [null, ''], true);
-            })
-            ->pluck('default_value', 'env_variable');
-
-        return $defaults->merge($variables->only($requiredVariables))->all();
+        return array_merge(
+            $defaults,
+            $variables->only(EggVariableHelper::userSubmittableKeys($egg->environment))->toArray()
+        );
     }
 }

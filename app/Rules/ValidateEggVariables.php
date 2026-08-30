@@ -3,6 +3,7 @@
 namespace App\Rules;
 
 use Closure;
+use App\Helpers\EggVariableHelper;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Contracts\Validation\DataAwareRule;
 use Illuminate\Support\Facades\Validator;
@@ -48,11 +49,9 @@ class ValidateEggVariables implements DataAwareRule, ValidationRule
             return;
         }
 
-        $environment = collect(json_decode($egg->environment, true))->keyBy('env_variable');
-        $allowedVariables = $environment->filter(function ($variable) {
-            return str_contains($variable['rules'] ?? '', 'required')
-                && in_array($variable['default_value'] ?? null, [null, ''], true);
-        });
+        $environmentArray = json_decode($egg->environment, true);
+        $environment = collect($environmentArray)->keyBy('env_variable');
+        $allowedVariables = $environment->only(EggVariableHelper::userSubmittableKeys($environmentArray));
         $eggVariables = $this->data[$this->variablesField] ?? null;
 
         if ($eggVariables === '' || $eggVariables === null) {
