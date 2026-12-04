@@ -84,14 +84,14 @@ Route::middleware(['auth', 'checkSuspended', 'two_factor.required'])->group(func
 
     //normal routes
     Route::post('notifications/readAll', [NotificationController::class, 'readAll'])->name('notifications.readAll');
-    Route::resource('notifications', NotificationController::class);
+    Route::resource('notifications', NotificationController::class)->only(['index', 'show']);
     Route::patch('/servers/{server}/cancel', [ServerController::class, 'cancel'])->name('servers.cancel');
     Route::patch('/servers/{server}/resume', [ServerController::class, 'resume'])->name('servers.resume');
     Route::post('/servers/validateDeploymentVariables', [ServerController::class, 'validateDeploymentVariables'])->name('servers.validateDeploymentVariables');
     Route::patch('/servers/{server}/billing_priority', [ServerController::class, 'updateBillingPriority'])->name('servers.updateBillingPriority');
     Route::delete('/servers/{server}', [ServerController::class, 'destroy'])->name('servers.destroy');
     // Route::patch('/servers/{server}', [ServerController::class, 'update'])->name('servers.update');
-    Route::resource('servers', ServerController::class);
+    Route::resource('servers', ServerController::class)->only(['index', 'show', 'create', 'store', 'destroy']);
 
     try {
         $serverSettings = app(App\Settings\ServerSettings::class);
@@ -103,8 +103,8 @@ Route::middleware(['auth', 'checkSuspended', 'two_factor.required'])->group(func
     }
 
     Route::post('profile/selfdestruct', [ProfileController::class, 'selfDestroyUser'])->name('profile.selfDestroyUser');
-    Route::resource('profile', ProfileController::class);
-    Route::resource('store', StoreController::class);
+    Route::resource('profile', ProfileController::class)->only(['index', 'update']);
+    Route::resource('store', StoreController::class)->only(['index']);
     Route::get('preferences', [PreferencesController::class, 'index'])->name('preferences.index');
     Route::post('preferences', [PreferencesController::class, 'update'])->name('preferences.update');
 
@@ -149,7 +149,7 @@ Route::middleware(['auth', 'checkSuspended', 'two_factor.required'])->group(func
         Route::get('overview', [OverViewController::class, 'index'])->name('overview.index');
         Route::get('overview/sync', [OverViewController::class, 'syncPterodactyl'])->name('overview.sync');
 
-        Route::resource('activitylogs', ActivityLogController::class);
+        Route::resource('activitylogs', ActivityLogController::class)->only(['index']);
 
         //users
         Route::get('users.json', [UserController::class, 'json'])->name('users.json');
@@ -159,14 +159,14 @@ Route::middleware(['auth', 'checkSuspended', 'two_factor.required'])->group(func
         Route::get('users/notifications', [UserController::class, 'notifications'])->name('users.notifications.index');
         Route::post('users/notifications', [UserController::class, 'notify'])->name('users.notifications.notify');
         Route::post('users/togglesuspend/{user}', [UserController::class, 'toggleSuspended'])->name('users.togglesuspend');
-        Route::resource('users', UserController::class);
+        Route::resource('users', UserController::class)->except(['create', 'store']);
 
         //servers
         Route::get('servers/datatable', [AdminServerController::class, 'datatable'])->name('servers.datatable');
         Route::post('servers/togglesuspend/{server}', [AdminServerController::class, 'toggleSuspended'])->name('servers.togglesuspend');
         Route::patch('/servers/cancel/{server}', [AdminServerController::class, 'cancel'])->name('servers.cancel');
         Route::get('servers/sync', [AdminServerController::class, 'syncServers'])->name('servers.sync');
-        Route::resource('servers', AdminServerController::class);
+        Route::resource('servers', AdminServerController::class)->except(['create', 'store', 'show']);
 
         //products
         Route::get('products/datatable', [ProductController::class, 'datatable'])->name('products.datatable');
@@ -199,29 +199,29 @@ Route::middleware(['auth', 'checkSuspended', 'two_factor.required'])->group(func
 
         //usefullinks
         Route::get('usefullinks/datatable', [UsefulLinkController::class, 'datatable'])->name('usefullinks.datatable');
-        Route::resource('usefullinks', UsefulLinkController::class);
+        Route::resource('usefullinks', UsefulLinkController::class)->except(['show']);
 
         //vouchers
         Route::get('vouchers/datatable', [VoucherController::class, 'datatable'])->name('vouchers.datatable');
-        Route::get('vouchers/{voucher}/usersdatatable', [VoucherController::class, 'usersdatatable'])->name('vouchers.usersdatatable');
+        Route::get('vouchers/{voucher}/usersdatatable', [VoucherController::class, 'usersDataTable'])->name('vouchers.usersdatatable');
         Route::get('vouchers/{voucher}/users', [VoucherController::class, 'users'])->name('vouchers.users');
-        Route::resource('vouchers', VoucherController::class);
+        Route::resource('vouchers', VoucherController::class)->except(['show']);
 
         //partners
         Route::get('partners/datatable', [PartnerController::class, 'datatable'])->name('partners.datatable');
-        Route::get('partners/{voucher}/users', [PartnerController::class, 'users'])->name('partners.users');
-        Route::resource('partners', PartnerController::class);
+        //Route::get('partners/{voucher}/users', [PartnerController::class, 'users'])->name('partners.users');
+        Route::resource('partners', PartnerController::class)->except(['show']);
 
         //coupons
         Route::get('coupons/datatable', [CouponController::class, 'dataTable'])->name('coupons.datatable');
         Route::post('coupons/redeem', [CouponController::class, 'redeem'])->name('coupon.redeem');
-        Route::resource('coupons', CouponController::class);
+        Route::resource('coupons', CouponController::class)->except(['show']);
 
         //api-keys
         Route::get('api/datatable', [ApplicationApiController::class, 'datatable'])->name('api.datatable');
         Route::resource('api', ApplicationApiController::class)->parameters([
             'api' => 'applicationApi',
-        ]);
+        ])->except(['show']);
 
         //ticket moderation
         Route::get('ticket', [AdminTicketsController::class, 'index'])->name('ticket.index');
@@ -240,7 +240,7 @@ Route::middleware(['auth', 'checkSuspended', 'two_factor.required'])->group(func
 
 
         Route::get('ticket/category/datatable', [TicketCategoryController::class, 'datatable'])->name('ticket.category.datatable');
-        Route::resource("ticket/category", TicketCategoryController::class, ['as' => 'ticket']);
+        Route::resource("ticket/category", TicketCategoryController::class, ['as' => 'ticket'])->except(['create', 'edit']);
     });
 
 
