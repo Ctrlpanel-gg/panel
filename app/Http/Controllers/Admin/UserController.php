@@ -572,7 +572,8 @@ class UserController extends Controller
                 $html = '';
 
                 foreach ($user->roles as $role) {
-                    $html .= "<span style='background-color: $role->color' class='badge'>$role->name</span>";
+                    $color = preg_match('/^#[0-9a-fA-F]{3,8}$/', $role->color) ? $role->color : '#ccc';
+                    $html .= "<span style='background-color: " . e($color) . "' class='badge'>" . e($role->name) . "</span>";
                 }
 
                 return $html;
