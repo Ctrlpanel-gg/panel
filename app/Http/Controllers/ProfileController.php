@@ -69,7 +69,7 @@ class ProfileController extends Controller
     {
         //prevent other users from editing a user
         if ($id != Auth::user()->id) {
-            dd(401);
+            abort(403);
         }
         $user = User::findOrFail($id);
 
