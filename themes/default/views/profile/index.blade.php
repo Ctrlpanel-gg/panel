@@ -32,8 +32,7 @@
                             <h5><i class="icon fas fa-exclamation-circle"></i>{{ __('Required Email verification!') }}
                             </h5>
                             {{ __('You have not yet verified your email address') }}
-                            <a class="text-primary"
-                                href="{{ route('verification.send') }}">{{ __('Click here to resend verification email') }}</a>
+                            <form class="d-inline" action="{{ route('verification.send') }}" method="post">@csrf<button type="submit" class="text-primary btn btn-link p-0">{{ __('Click here to resend verification email') }}</button></form>
                             <br>
                             {{ __('Please contact support If you didnt receive your verification email.') }}
 

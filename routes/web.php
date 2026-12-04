@@ -55,7 +55,7 @@ Route::get('/terms/{type}', [TermsController::class, 'index'])->name('terms');
 
 Route::middleware(['auth', 'checkSuspended', 'two_factor.required'])->group(function () {
     //resend verification email
-    Route::get('/email/verification-notification', function (Request $request) {
+    Route::post('/email/verification-notification', function (Request $request) {
         $request->user()->sendEmailVerificationNotification();
 
         return back()->with('success', 'Verification link sent!');
@@ -83,7 +83,7 @@ Route::middleware(['auth', 'checkSuspended', 'two_factor.required'])->group(func
         });
 
     //normal routes
-    Route::get('notifications/readAll', [NotificationController::class, 'readAll'])->name('notifications.readAll');
+    Route::post('notifications/readAll', [NotificationController::class, 'readAll'])->name('notifications.readAll');
     Route::resource('notifications', NotificationController::class);
     Route::patch('/servers/{server}/cancel', [ServerController::class, 'cancel'])->name('servers.cancel');
     Route::patch('/servers/{server}/resume', [ServerController::class, 'resume'])->name('servers.resume');
@@ -117,10 +117,9 @@ Route::middleware(['auth', 'checkSuspended', 'two_factor.required'])->group(func
     //payments
     Route::get('checkout/{shopProduct}', [PaymentController::class, 'checkOut'])->name('checkout');
     Route::post('payment/pay', [PaymentController::class, 'pay'])->name('payment.pay');
-    Route::get('payment/FreePay/{shopProduct}', [PaymentController::class, 'FreePay'])->name('payment.FreePay');
     Route::get('payment/Cancel', [PaymentController::class, 'Cancel'])->name('payment.Cancel');
 
-    Route::get('users/logbackin', [UserController::class, 'logBackIn'])->name('users.logbackin');
+    Route::post('users/logbackin', [UserController::class, 'logBackIn'])->name('users.logbackin');
 
     //discord
     Route::get('/auth/redirect', [SocialiteController::class, 'redirect'])->name('auth.redirect');
@@ -154,8 +153,8 @@ Route::middleware(['auth', 'checkSuspended', 'two_factor.required'])->group(func
 
         //users
         Route::get('users.json', [UserController::class, 'json'])->name('users.json');
-        Route::get('users/loginas/{user}', [UserController::class, 'loginAs'])->name('users.loginas');
-        Route::get('users/verifyEmail/{user}', [UserController::class, 'verifyEmail'])->name('users.verifyEmail');
+        Route::post('users/loginas/{user}', [UserController::class, 'loginAs'])->name('users.loginas');
+        Route::post('users/verifyEmail/{user}', [UserController::class, 'verifyEmail'])->name('users.verifyEmail');
         Route::get('users/datatable', [UserController::class, 'datatable'])->name('users.datatable');
         Route::get('users/notifications', [UserController::class, 'notifications'])->name('users.notifications.index');
         Route::post('users/notifications', [UserController::class, 'notify'])->name('users.notifications.notify');
