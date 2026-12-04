@@ -545,8 +545,14 @@ class UserController extends Controller
                 $suspendText = $user->isSuspended() ? __('Unsuspend') : __('Suspend');
 
                 return '
-                <a data-content="' . __('Login as User') . '" data-toggle="popover" data-trigger="hover" data-placement="top" href="' . route('admin.users.loginas', $user->id) . '" class="mr-1 btn btn-sm btn-primary"><i class="fas fa-sign-in-alt"></i></a>
-                <a data-content="' . __('Verify') . '" data-toggle="popover" data-trigger="hover" data-placement="top" href="' . route('admin.users.verifyEmail', $user->id) . '" class="mr-1 btn btn-sm btn-info"><i class="fas fa-envelope"></i></a>
+                <form class="d-inline" method="post" action="' . route('admin.users.loginas', $user->id) . '">
+                             ' . csrf_field() . '
+                            <button data-content="' . __('Login as User') . '" data-toggle="popover" data-trigger="hover" data-placement="top" class="mr-1 btn btn-sm btn-primary"><i class="fas fa-sign-in-alt"></i></button>
+                </form>
+                <form class="d-inline" method="post" action="' . route('admin.users.verifyEmail', $user->id) . '">
+                             ' . csrf_field() . '
+                            <button data-content="' . __('Verify') . '" data-toggle="popover" data-trigger="hover" data-placement="top" class="mr-1 btn btn-sm btn-info"><i class="fas fa-envelope"></i></button>
+                </form>
                 <a data-content="' . __('Show') . '" data-toggle="popover" data-trigger="hover" data-placement="top"  href="' . route('admin.users.show', $user->id) . '" class="mr-1 text-white btn btn-sm btn-info"><i class="fas fa-eye"></i></a>
                 <a data-content="' . __('Edit') . '" data-toggle="popover" data-trigger="hover" data-placement="top"  href="' . route('admin.users.edit', $user->id) . '" class="mr-1 btn btn-sm btn-info"><i class="fas fa-pen"></i></a>
                 <form class="d-inline" method="post" action="' . route('admin.users.togglesuspend', $user->id) . '">
@@ -566,7 +572,8 @@ class UserController extends Controller
                 $html = '';
 
                 foreach ($user->roles as $role) {
-                    $html .= "<span style='background-color: $role->color' class='badge'>$role->name</span>";
+                    $color = preg_match('/^#[0-9a-fA-F]{3,8}$/', $role->color) ? $role->color : '#ccc';
+                    $html .= "<span style='background-color: " . e($color) . "' class='badge'>" . e($role->name) . "</span>";
                 }
 
                 return $html;
