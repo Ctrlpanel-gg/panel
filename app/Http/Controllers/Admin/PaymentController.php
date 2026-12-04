@@ -9,6 +9,7 @@ use App\Events\UserUpdateCreditsEvent;
 use App\Helpers\CurrencyHelper;
 use App\Http\Controllers\Controller;
 use App\Models\Invoice;
+use App\Models\Coupon;
 use App\Models\PartnerDiscount;
 use App\Models\Payment;
 use App\Models\User;
@@ -22,6 +23,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use App\Helpers\ExtensionHelper;
 use App\Settings\CouponSettings;
@@ -130,26 +132,39 @@ class PaymentController extends Controller
         /** @var User $user */
         $user = Auth::user();
 
-        //create a payment
-        $payment = Payment::create([
-            'user_id' => $user->id,
-            'payment_id' => uniqid(),
-            'payment_method' => 'free',
-            'type' => $shopProduct->type,
-            'status' => PaymentStatus::PAID,
-            'amount' => $shopProduct->quantity,
-            'price' => 0,
-            'tax_value' => 0,
-            'tax_percent' => 0,
-            'total_price' => 0,
-            'currency_code' => $shopProduct->currency_code,
-            'shop_item_product_id' => $shopProduct->id,
-            'coupon_code' => $couponCode,
-        ]);
+        // Re-validate the coupon under a lock so concurrent checkouts cannot both claim it.
+        $payment = DB::transaction(function () use ($shopProduct, $user, $couponCode) {
+            if ($couponCode) {
+                Coupon::where('code', $couponCode)->lockForUpdate()->first();
 
-        if ($couponCode) {
-            event(new CouponUsedEvent($couponCode, $user));
-        }
+                if (!$this->isCouponValid($couponCode, $user, $shopProduct->id)) {
+                    $couponCode = null;
+                }
+            }
+
+            //create a payment
+            $payment = Payment::create([
+                'user_id' => $user->id,
+                'payment_id' => uniqid(),
+                'payment_method' => 'free',
+                'type' => $shopProduct->type,
+                'status' => PaymentStatus::PAID,
+                'amount' => $shopProduct->quantity,
+                'price' => 0,
+                'tax_value' => 0,
+                'tax_percent' => 0,
+                'total_price' => 0,
+                'currency_code' => $shopProduct->currency_code,
+                'shop_item_product_id' => $shopProduct->id,
+                'coupon_code' => $couponCode,
+            ]);
+
+            if ($couponCode) {
+                event(new CouponUsedEvent($couponCode, $user));
+            }
+
+            return $payment;
+        });
 
         event(new UserUpdateCreditsEvent($user));
         event(new PaymentEvent($user, $payment, $shopProduct));
@@ -179,75 +194,82 @@ class PaymentController extends Controller
 
             $discountedPrice = $shopProduct->getPriceAfterDiscount();
 
-            // Apply Coupon to the pre-tax discounted price. The tax is
-            // recalculated afterwards, so the total is price - discount + tax + fee.
-            if ($couponCode) {
-                if ($this->isCouponValid($couponCode, $user, $shopProduct->id)) {
-                    $discountedPrice = $this->applyCoupon($couponCode, $discountedPrice);
-                } else {
-                    $couponCode = null;
+            // Payment row acts as coupon reservation; create it in the same transaction that validates the coupon under lock.
+            $payment = DB::transaction(function () use ($user, $shopProduct, $paymentGateway, $couponCode, $discountedPrice, $general_settings) {
+                if ($couponCode) {
+                    Coupon::where('code', $couponCode)->lockForUpdate()->first();
+
+                    if ($this->isCouponValid($couponCode, $user, $shopProduct->id)) {
+                        $discountedPrice = $this->applyCoupon($couponCode, $discountedPrice);
+                    } else {
+                        $couponCode = null;
+                    }
                 }
-            }
 
-            if ($discountedPrice <= 0) {
-                return $this->handleFreeProduct($shopProduct, $general_settings, $couponCode);
-            }
-
-            $taxValue = $discountedPrice * $shopProduct->getTaxPercent() / 100;
-            $subtotal = $discountedPrice + $taxValue;
-
-            $enabledPaymentGateways = [];
-            $extensions = ExtensionHelper::getAllExtensionsByNamespace('PaymentGateways');
-            foreach ($extensions as $extension) {
-                $extensionName = basename($extension);
-                $extensionSettings = ExtensionHelper::getExtensionSettings($extensionName);
-
-                if ($extensionSettings && ($extensionSettings->enabled ?? false)) {
-                    $enabledPaymentGateways[] = $extensionName;
+                if ($discountedPrice <= 0) {
+                    return $this->handleFreeProduct($shopProduct, $general_settings, $couponCode);
                 }
+
+                $taxValue = $discountedPrice * $shopProduct->getTaxPercent() / 100;
+                $subtotal = $discountedPrice + $taxValue;
+
+                $enabledPaymentGateways = [];
+                $extensions = ExtensionHelper::getAllExtensionsByNamespace('PaymentGateways');
+                foreach ($extensions as $extension) {
+                    $extensionName = basename($extension);
+                    $extensionSettings = ExtensionHelper::getExtensionSettings($extensionName);
+
+                    if ($extensionSettings && ($extensionSettings->enabled ?? false)) {
+                        $enabledPaymentGateways[] = $extensionName;
+                    }
+                }
+
+                if (!in_array($paymentGateway, $enabledPaymentGateways, true)) {
+                    return redirect()->route('checkout', $shopProduct)->with('error', __('The selected payment gateway is unavailable'));
+                }
+
+                $paymentGatewayExtension = ExtensionHelper::getExtensionClass($paymentGateway);
+                if (!$paymentGatewayExtension || !class_exists($paymentGatewayExtension)) {
+                    return redirect()->route('checkout', $shopProduct)->with('error', __('The selected payment gateway is unavailable'));
+                }
+
+                $availability = $paymentGatewayExtension::isAvailableForCheckout(
+                    $shopProduct->currency_code,
+                    (float) app(CurrencyHelper::class)->convertForDisplay($subtotal)
+                );
+                if (!$availability['available']) {
+                    return redirect()->route('checkout', $shopProduct)->with('error', $availability['reason']);
+                }
+
+                // Calculate the payment processing fee for this gateway and charge it
+                // on top of the product total.
+                $fee = $paymentGatewayExtension::getPaymentFee((int) $subtotal, $shopProduct->currency_code);
+                $totalPrice = $subtotal + $fee;
+
+                // create a new payment
+                return Payment::create([
+                    'user_id' => $user->id,
+                    'payment_id' => null,
+                    'payment_method' => $paymentGateway,
+                    'type' => $shopProduct->type,
+                    'status' => PaymentStatus::OPEN,
+                    'amount' => $shopProduct->quantity,
+                    'price' => $shopProduct->price,
+                    'tax_value' => $taxValue,
+                    'tax_percent' => $shopProduct->getTaxPercent(),
+                    'total_price' => $totalPrice,
+                    'fee' => $fee,
+                    'currency_code' => $shopProduct->currency_code,
+                    'shop_item_product_id' => $shopProduct->id,
+                    'coupon_code' => $couponCode,
+                ]);
+            });
+
+            if ($payment instanceof RedirectResponse) {
+                return $payment;
             }
 
-            if (!in_array($paymentGateway, $enabledPaymentGateways, true)) {
-                return redirect()->route('checkout', $shopProduct)->with('error', __('The selected payment gateway is unavailable'));
-            }
-
-            $paymentGatewayExtension = ExtensionHelper::getExtensionClass($paymentGateway);
-            if (!$paymentGatewayExtension || !class_exists($paymentGatewayExtension)) {
-                return redirect()->route('checkout', $shopProduct)->with('error', __('The selected payment gateway is unavailable'));
-            }
-
-            $availability = $paymentGatewayExtension::isAvailableForCheckout(
-                $shopProduct->currency_code,
-                (float) app(CurrencyHelper::class)->convertForDisplay($subtotal)
-            );
-            if (!$availability['available']) {
-                return redirect()->route('checkout', $shopProduct)->with('error', $availability['reason']);
-            }
-
-            // Calculate the payment processing fee for this gateway and charge it
-            // on top of the product total.
-            $fee = $paymentGatewayExtension::getPaymentFee((int) $subtotal, $shopProduct->currency_code);
-            $totalPrice = $subtotal + $fee;
-
-            // create a new payment
-            $payment = Payment::create([
-                'user_id' => $user->id,
-                'payment_id' => null,
-                'payment_method' => $paymentGateway,
-                'type' => $shopProduct->type,
-                'status' => PaymentStatus::OPEN,
-                'amount' => $shopProduct->quantity,
-                'price' => $shopProduct->price,
-                'tax_value' => $taxValue,
-                'tax_percent' => $shopProduct->getTaxPercent(),
-                'total_price' => $totalPrice,
-                'fee' => $fee,
-                'currency_code' => $shopProduct->currency_code,
-                'shop_item_product_id' => $shopProduct->id,
-                'coupon_code' => $couponCode,
-            ]);
-
-            $redirectUrl = $paymentGatewayExtension::getRedirectUrl($payment, $shopProduct, $totalPrice);
+            $redirectUrl = ExtensionHelper::getExtensionClass($payment->payment_method)::getRedirectUrl($payment, $shopProduct, $payment->total_price);
 
         } catch (Exception $e) {
             Log::error('Payment checkout failed', [
