@@ -9,6 +9,7 @@ use App\Http\Controllers\Controller;
 use App\Classes\HtmlSanitizer;
 use App\Classes\GatewayFeeSettings;
 use App\Settings\GeneralSettings;
+use App\Settings\MailSettings;
 use App\Settings\TermsSettings;
 use App\Settings\TicketSettings;
 use App\Settings\WebsiteSettings;
@@ -17,6 +18,9 @@ use Illuminate\Contracts\View\Factory;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Response;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Redirect;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Facades\Storage;
@@ -433,6 +437,45 @@ class SettingsController extends Controller
 
 
         return Redirect::to('admin/settings' . '#' . $redirectCategory)->with('success', 'Settings updated successfully.');
+    }
+
+    /**
+     * Send a test email using the panel's current mail/SMTP settings.
+     *
+     * The email always goes to the currently logged-in admin user's own
+     * email address. There is no recipient input.
+     */
+    public function testMail()
+    {
+        $this->checkPermission('settings.mail.write');
+
+        $user = Auth::user();
+
+        if (!$user || empty($user->email)) {
+            return Redirect::to('admin/settings#Mail')
+                ->with('error', __('Could not send a test email: the logged-in admin user has no email address.'));
+        }
+
+        // Apply the saved mail settings to the runtime mail config, so the
+        // test uses exactly what is configured on the Mail settings page.
+        app(MailSettings::class)->setConfig();
+
+        try {
+            Mail::raw(
+                "This is a test email from CtrlPanel.\n\nIf you received this email, your mail/SMTP settings are working correctly.",
+                function ($message) use ($user) {
+                    $message->to($user->email)->subject('CtrlPanel test email');
+                }
+            );
+        } catch (\Throwable $e) {
+            Log::warning('CtrlPanel test email failed: ' . $e->getMessage());
+
+            return Redirect::to('admin/settings#Mail')
+                ->with('error', __('Failed to send test email: :error', ['error' => $e->getMessage()]));
+        }
+
+        return Redirect::to('admin/settings#Mail')
+            ->with('success', __('Test email sent to :email.', ['email' => $user->email]));
     }
 
     public function updateIcons(Request $request)

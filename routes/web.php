@@ -190,6 +190,7 @@ Route::middleware(['auth', 'checkSuspended', 'two_factor.required'])->group(func
         //settings
         Route::get('settings', [SettingsController::class, 'index'])->name('settings.index');
         Route::post('settings', [SettingsController::class, 'update'])->name('settings.update');
+        Route::post('settings/mail/test-email', [SettingsController::class, 'testMail'])->name('settings.testMail');
         Route::post('settings/icons', [SettingsController::class, 'updateIcons'])->name('settings.updateIcons');
 
 

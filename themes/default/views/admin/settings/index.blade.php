@@ -382,6 +382,27 @@
 
                                                 <input type="hidden" name="_token" value="{{ csrf_token() }}">
                                             </form>
+
+                                            @if ($category === 'Mail')
+                                                @can('settings.mail.write')
+                                                    <form method="POST" action="{{ route('admin.settings.testMail') }}" class="mt-3">
+                                                        @csrf
+                                                        <div class="row">
+                                                            <div class="col-md-4 col-12 d-flex align-items-center">
+                                                                <label class="w-100 mb-0">{{ __('Test Email') }}</label>
+                                                            </div>
+                                                            <div class="col-md-8 col-12">
+                                                                <button type="submit" class="btn btn-outline-primary">
+                                                                    <i class="fas fa-envelope mr-1"></i>{{ __('Send test email') }}
+                                                                </button>
+                                                                <small class="d-block mt-2 text-muted">
+                                                                    {{ __('Sends a test email to your own email address (:email) using the mail settings above.', ['email' => auth()->user()->email ?? '']) }}
+                                                                </small>
+                                                            </div>
+                                                        </div>
+                                                    </form>
+                                                @endcan
+                                            @endif
                                         </div>
                                     @endcanany
                                 @endforeach
