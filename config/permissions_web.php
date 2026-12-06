@@ -73,6 +73,9 @@ return [
     'View Useful Links Backend' => 'admin.useful_links.read',
     'Manage Useful Links Backend' => 'admin.useful_links.write',
 
+    'View Notification Templates Backend' => 'admin.notification_templates.read',
+    'Manage Notification Templates Backend' => 'admin.notification_templates.write',
+
 
     'View Payments Backend' => 'admin.payments.read',
     'Manage Payments Backend' => 'admin.payments.write',
