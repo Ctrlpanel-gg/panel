@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Events\UserUpdateCreditsEvent;
 use App\Http\Controllers\Controller;
+use App\Models\NotificationTemplate;
 use App\Models\User;
 use App\Notifications\DynamicNotification;
 use App\Services\NotificationService;
@@ -398,7 +399,11 @@ class UserController extends Controller
 
         $roles = Role::all();
 
-        return view('admin.users.notifications')->with(["roles" => $roles]);
+        return view('admin.users.notifications')->with([
+            "roles" => $roles,
+            "templates" => NotificationTemplate::orderBy('name')->get(),
+            "placeholders" => NotificationService::availablePlaceholders(),
+        ]);
     }
 
     /**
@@ -422,9 +427,27 @@ class UserController extends Controller
             'users.*' => 'integer|exists:users,id',
             'roles' => 'array',
             'roles.*' => 'integer|exists:roles,id',
-            'title' => 'required|string|min:1',
-            'content' => 'required|string|min:1',
+            'template_id' => 'nullable|integer|exists:notification_templates,id',
+            'title' => 'nullable|string',
+            'content' => 'nullable|string',
         ]);
+
+        // A template fills in any title/content the admin left blank.
+        // If the template was deleted since the form was shown, the
+        // exists rule above already rejects the request, so the form
+        // keeps working with manually entered text instead.
+        $template = !empty($data['template_id'])
+            ? NotificationTemplate::find($data['template_id'])
+            : null;
+
+        $title = ($data['title'] ?? null) ?: ($template ? $template->title : null);
+        $content = ($data['content'] ?? null) ?: ($template ? $template->content : null);
+
+        if (empty($title) || empty($content)) {
+            return redirect()->back()->withErrors([
+                'title' => __('Please enter a title and content, or choose a notification template.'),
+            ])->withInput();
+        }
 
         // Ensure at least one target (all users, specific users, or roles) is selected.
         $hasTarget = $data['all'] ?? false
@@ -437,16 +460,6 @@ class UserController extends Controller
             ])->withInput();
         }
 
-        $mail = null;
-        $database = null;
-        if (in_array('database', $data['via'])) {
-            $database = $this->notificationService->buildDatabaseNotification($data['title'], $data['content']);
-        }
-        if (in_array('mail', $data['via'])) {
-            $mail = (new MailMessage)
-                ->subject($data['title'])
-                ->markdown('mail.custom', ['content' => $data['content']]);
-        }
         $all = $data['all'] ?? false;
         $roles = $data['roles'] ?? false;
 
@@ -474,6 +487,25 @@ class UserController extends Controller
         $successCount = 0;
         foreach ($users as $user) {
             try {
+                // Placeholders are replaced per user, so each recipient
+                // gets their own username, email, credits and so on.
+                $userTitle = $this->notificationService
+                    ->replacePlaceholders($title, $user);
+                $userContent = $this->notificationService
+                    ->replacePlaceholders($content, $user);
+
+                $database = null;
+                $mail = null;
+                if (in_array('database', $data['via'])) {
+                    $database = $this->notificationService
+                        ->buildDatabaseNotification($userTitle, $userContent);
+                }
+                if (in_array('mail', $data['via'])) {
+                    $mail = (new MailMessage)
+                        ->subject($userTitle)
+                        ->markdown('mail.custom', ['content' => $userContent]);
+                }
+
                 $user->notify(new DynamicNotification($data['via'], $database, $mail));
                 $successCount++;
             } catch (\Throwable $e) {

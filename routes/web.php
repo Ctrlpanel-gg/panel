@@ -5,6 +5,7 @@ use App\Http\Controllers\Auth\TwoFactor\TwoFactorController;
 use App\Http\Controllers\Auth\TwoFactor\TwoFactorExtensionController;
 use App\Http\Controllers\Admin\ApplicationApiController;
 use App\Http\Controllers\Admin\InvoiceController;
+use App\Http\Controllers\Admin\NotificationTemplateController;
 use App\Http\Controllers\Admin\OverViewController;
 use App\Http\Controllers\Admin\PartnerController;
 use App\Http\Controllers\Admin\PaymentController;
@@ -158,6 +159,7 @@ Route::middleware(['auth', 'checkSuspended', 'two_factor.required'])->group(func
         Route::get('users/datatable', [UserController::class, 'datatable'])->name('users.datatable');
         Route::get('users/notifications', [UserController::class, 'notifications'])->name('users.notifications.index');
         Route::post('users/notifications', [UserController::class, 'notify'])->name('users.notifications.notify');
+        Route::resource('notification-templates', NotificationTemplateController::class)->except(['show']);
         Route::post('users/togglesuspend/{user}', [UserController::class, 'toggleSuspended'])->name('users.togglesuspend');
         Route::resource('users', UserController::class)->except(['create', 'store']);
 
@@ -190,6 +192,7 @@ Route::middleware(['auth', 'checkSuspended', 'two_factor.required'])->group(func
         //settings
         Route::get('settings', [SettingsController::class, 'index'])->name('settings.index');
         Route::post('settings', [SettingsController::class, 'update'])->name('settings.update');
+        Route::post('settings/mail/test-email', [SettingsController::class, 'testMail'])->name('settings.testMail');
         Route::post('settings/icons', [SettingsController::class, 'updateIcons'])->name('settings.updateIcons');
 
 

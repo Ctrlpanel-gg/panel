@@ -12,6 +12,72 @@ use Illuminate\Support\Facades\Notification;
 class NotificationService
 {
     /**
+     * Placeholders supported in notification titles and content.
+     * CtrlPanel stores the username in the users.name column, so
+     * {{user.username}} and {{user.name}} are the same value.
+     * Unknown placeholders are left untouched.
+     *
+     * @return array<int, string>
+     */
+    public static function availablePlaceholders(): array
+    {
+        return [
+            '{{user.username}}',
+            '{{user.name}}',
+            '{{user.email}}',
+            '{{user.id}}',
+            '{{user.pterodactyl_id}}',
+            '{{user.credits}}',
+        ];
+    }
+
+    /**
+     * Replace {{user.*}} placeholders with the given user's details.
+     * Each recipient gets their own values, so this must be called
+     * once per user, not once for the whole notification.
+     */
+    public function replacePlaceholders(string $text, User $user): string
+    {
+        $name = (string) $user->name;
+        $email = (string) $user->email;
+        $id = (string) $user->id;
+        $pterodactylId = (string) ($user->pterodactyl_id ?? '');
+        $credits = (string) $user->credits;
+
+        return str_replace(
+            [
+                '{{user.username}}',
+                '{{ user.username }}',
+                '{{user.name}}',
+                '{{ user.name }}',
+                '{{user.email}}',
+                '{{ user.email }}',
+                '{{user.id}}',
+                '{{ user.id }}',
+                '{{user.pterodactyl_id}}',
+                '{{ user.pterodactyl_id }}',
+                '{{user.credits}}',
+                '{{ user.credits }}',
+            ],
+            [
+                $name,
+                $name,
+                $name,
+                $name,
+                $email,
+                $email,
+                $id,
+                $id,
+                $pterodactylId,
+                $pterodactylId,
+                $credits,
+                $credits,
+            ],
+            $text
+        );
+    }
+
+    /**
      * Build the payload for the database channel.
      *
      * @param  string  $title
