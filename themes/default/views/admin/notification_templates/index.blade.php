@@ -37,7 +37,7 @@
                 </div>
 
                 <div class="card-body table-responsive">
-                    <table class="table table-striped">
+                    <table id="datatable" class="table table-striped">
                         <thead>
                         <tr>
                             <th>{{__('Name')}}</th>
@@ -47,27 +47,6 @@
                         </tr>
                         </thead>
                         <tbody>
-                        @forelse($templates as $template)
-                            <tr>
-                                <td>{{ $template->name }}</td>
-                                <td>{{ $template->title }}</td>
-                                <td>{{ $template->created_at ? $template->created_at->diffForHumans() : '' }}</td>
-                                <td class="text-right">
-                                    @can('admin.notification_templates.write')
-                                        <a data-content="{{__('Edit')}}" data-toggle="popover" data-trigger="hover" data-placement="top" href="{{route('admin.notification-templates.edit', $template->id)}}" class="btn btn-sm btn-info mr-1"><i class="fas fa-pen"></i></a>
-                                        <form class="d-inline" onsubmit="return submitResult(this);" method="post" action="{{route('admin.notification-templates.destroy', $template->id)}}">
-                                            @csrf
-                                            @method('DELETE')
-                                            <button data-content="{{__('Delete')}}" data-toggle="popover" data-trigger="hover" data-placement="top" class="btn btn-sm btn-danger mr-1"><i class="fas fa-trash"></i></button>
-                                        </form>
-                                    @endcan
-                                </td>
-                            </tr>
-                        @empty
-                            <tr>
-                                <td colspan="4">{{__('No notification templates yet.')}}</td>
-                            </tr>
-                        @endforelse
                         </tbody>
                     </table>
 
@@ -97,6 +76,28 @@
 
             return false;
         }
+
+        document.addEventListener("DOMContentLoaded", function () {
+            $('#datatable').DataTable({
+                language: {
+                    url: '//cdn.datatables.net/plug-ins/1.11.3/i18n/{{ $locale_datatables }}.json'
+                },
+                processing: true,
+                serverSide: true,
+                stateSave: true,
+                ajax: "{{route('admin.notification-templates.datatable')}}",
+                order: [[ 0, "asc" ]],
+                columns: [
+                    {data: 'name'},
+                    {data: 'title'},
+                    {data: 'created_at'},
+                    {data: 'actions', sortable: false},
+                ],
+                fnDrawCallback: function( oSettings ) {
+                    $('[data-toggle="popover"]').popover();
+                }
+            });
+        });
     </script>
 
 @endsection

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Constants\PermissionGroups;
 use App\Facades\Currency;
 use App\Helpers\ExtensionHelper;
+use App\Notifications\TestEmailNotification;
 use App\Http\Controllers\Controller;
 use App\Classes\HtmlSanitizer;
 use App\Classes\GatewayFeeSettings;
@@ -20,7 +21,6 @@ use Illuminate\Http\Response;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Redirect;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Facades\Storage;
@@ -461,12 +461,9 @@ class SettingsController extends Controller
         app(MailSettings::class)->setConfig();
 
         try {
-            Mail::raw(
-                "This is a test email from CtrlPanel.\n\nIf you received this email, your mail/SMTP settings are working correctly.",
-                function ($message) use ($user) {
-                    $message->to($user->email)->subject('CtrlPanel test email');
-                }
-            );
+            // Not queued: a test email must send (or fail) straight away so
+            // the admin gets immediate feedback on the mail settings.
+            $user->notify(new TestEmailNotification());
         } catch (\Throwable $e) {
             Log::warning('CtrlPanel test email failed: ' . $e->getMessage());
 

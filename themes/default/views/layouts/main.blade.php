@@ -437,7 +437,6 @@
                         </li>
                     @endcanany
 
-
                     @canany(array_merge(
                         PermissionGroups::PAYMENTS_PERMISSIONS,
                         PermissionGroups::LOGS_PERMISSIONS

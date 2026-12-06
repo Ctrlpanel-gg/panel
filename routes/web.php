@@ -159,6 +159,7 @@ Route::middleware(['auth', 'checkSuspended', 'two_factor.required'])->group(func
         Route::get('users/datatable', [UserController::class, 'datatable'])->name('users.datatable');
         Route::get('users/notifications', [UserController::class, 'notifications'])->name('users.notifications.index');
         Route::post('users/notifications', [UserController::class, 'notify'])->name('users.notifications.notify');
+        Route::get('notification-templates/datatable', [NotificationTemplateController::class, 'datatable'])->name('notification-templates.datatable');
         Route::resource('notification-templates', NotificationTemplateController::class)->except(['show']);
         Route::post('users/togglesuspend/{user}', [UserController::class, 'toggleSuspended'])->name('users.togglesuspend');
         Route::resource('users', UserController::class)->except(['create', 'store']);

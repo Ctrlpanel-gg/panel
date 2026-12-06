@@ -13,8 +13,6 @@ class NotificationService
 {
     /**
      * Placeholders supported in notification titles and content.
-     * CtrlPanel stores the username in the users.name column, so
-     * {{user.username}} and {{user.name}} are the same value.
      * Unknown placeholders are left untouched.
      *
      * @return array<int, string>
@@ -23,7 +21,6 @@ class NotificationService
     {
         return [
             '{{user.username}}',
-            '{{user.name}}',
             '{{user.email}}',
             '{{user.id}}',
             '{{user.pterodactyl_id}}',
@@ -48,8 +45,6 @@ class NotificationService
             [
                 '{{user.username}}',
                 '{{ user.username }}',
-                '{{user.name}}',
-                '{{ user.name }}',
                 '{{user.email}}',
                 '{{ user.email }}',
                 '{{user.id}}',
@@ -60,8 +55,6 @@ class NotificationService
                 '{{ user.credits }}',
             ],
             [
-                $name,
-                $name,
                 $name,
                 $name,
                 $email,
