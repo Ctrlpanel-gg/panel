@@ -427,6 +427,15 @@
                         </li>
                     @endcanany
 
+                    @canany(PermissionGroups::NOTIFICATION_TEMPLATES_PERMISSIONS)
+                        <li class="nav-item">
+                            <a href="{{ route('admin.notification-templates.index') }}"
+                               class="nav-link @if (Request::routeIs('admin.notification-templates.*')) active @endif">
+                                <i class="nav-icon fas fa-envelope-open-text"></i>
+                                <p>{{ __('Notification Templates') }}</p>
+                            </a>
+                        </li>
+                    @endcanany
 
                     @canany(array_merge(
                         PermissionGroups::PAYMENTS_PERMISSIONS,

@@ -3,14 +3,61 @@
 namespace App\Services;
 
 use App\Classes\HtmlSanitizer;
+use App\Facades\Currency;
 use App\Models\User;
 use App\Notifications\DynamicNotification;
+use App\Settings\GeneralSettings;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Support\Facades\Notification;
 
 class NotificationService
 {
+    /**
+     * Placeholder key to value map. The key is the part between
+     * the curly braces, e.g. "user.username" for "{{ user.username }}".
+     *
+     * @return array<string, callable(User): string>
+     */
+    public static function placeholders(): array
+    {
+        return [
+            'user.username' => fn (User $user) => (string) $user->name,
+            'user.email' => fn (User $user) => (string) $user->email,
+            'user.credits' => fn (User $user) => Currency::formatForDisplay($user->credits),
+            'credits_name' => fn () => app(GeneralSettings::class)->credits_display_name,
+        ];
+    }
+
+    /**
+     * Placeholder tokens shown to admins, e.g. "{{ user.username }}".
+     *
+     * @return array<int, string>
+     */
+    public static function availablePlaceholders(): array
+    {
+        return array_map(fn (string $key) => "{{ {$key} }}", array_keys(self::placeholders()));
+    }
+
+    /**
+     * Replace {{ value }} placeholders with the given user's details.
+     *
+     * Each recipient gets their own values, so this must be called once per user. Unknown placeholders are left untouched.
+     */
+    public function replacePlaceholders(string $text, User $user): string
+    {
+        $placeholders = self::placeholders();
+
+        return preg_replace_callback(
+            // /u so \s also matches summernote's non-breaking spaces (U+00A0, &nbsp;)
+            '/{{(?:\s|&nbsp;|\x{00A0})*([a-z_.]+)(?:\s|&nbsp;|\x{00A0})*}}/u',
+            fn (array $matches) => isset($placeholders[$matches[1]])
+                ? $placeholders[$matches[1]]($user)
+                : $matches[0],
+            $text
+        );
+    }
+
     /**
      * Build the payload for the database channel.
      *
