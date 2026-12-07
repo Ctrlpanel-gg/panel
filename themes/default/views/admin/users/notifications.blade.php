@@ -34,7 +34,7 @@
 
                                 <div class="form-group">
                                     <input id="all" name="all"
-                                           type="checkbox" value="1"
+                                           type="checkbox" value="1" autocomplete="off"
                                            onchange="toggleClass('users-form', 'd-none')">
                                     <label for="all">{{__('All')}}</label><br>
                                     <div id="users-form">
@@ -63,16 +63,35 @@
                                 <div class="form-group">
                                     <label>{{__('Send via')}}</label><br>
                                     <input value="database" id="database" name="via[]"
-                                           type="checkbox">
+                                           type="checkbox" autocomplete="off">
                                     <label for="database">{{__('Database')}}</label>
                                     <br>
                                     <input value="mail" id="mail" name="via[]"
-                                           type="checkbox">
+                                           type="checkbox" autocomplete="off">
                                     <label for="mail">{{__('Email')}}</label>
                                     @error('via')
                                         <div class="invalid-feedback d-block">
                                             {{$message}}
                                         </div>
+                                    @enderror
+                                </div>
+
+                                <div class="form-group">
+                                    <label for="template_id">{{__('Notification template')}}</label>
+                                    <select id="template_id" name="template_id" class="form-control">
+                                        <option value="">{{__('No template')}}</option>
+                                        @foreach($templates as $template)
+                                            <option value="{{$template->id}}" data-title="{{ $template->title }}" data-content="{{ $template->content }}" @selected(old('template_id') == $template->id)>{{$template->name}}</option>
+                                        @endforeach
+                                    </select>
+                                    <small class="form-text text-muted">
+                                        {{__('Choosing a template fills in the title and content below. You can still edit them before sending.')}}
+                                        <a href="{{route('admin.notification-templates.index')}}">{{__('Manage templates')}}</a>
+                                    </small>
+                                    @error('template_id')
+                                    <div class="invalid-feedback d-block">
+                                        {{$message}}
+                                    </div>
                                     @enderror
                                 </div>
 
@@ -95,6 +114,11 @@
                                             class="form-control @error('content') is-invalid @enderror">
                                         {{old('content')}}
                                     </textarea>
+                                    @isset($placeholders)
+                                        <small class="form-text text-muted">
+                                            {{__('Placeholders are replaced for each user:')}} {{ implode(', ', $placeholders) }}
+                                        </small>
+                                    @endisset
                                     @error('content')
                                     <div class="text-danger">
                                         {{$message}}
@@ -133,6 +157,20 @@
                     [ 'view', [ 'undo', 'redo', 'fullscreen', 'codeview', 'help' ] ]
                 ]
             })
+
+            // Fill title and content from the chosen notification template
+            document.getElementById('template_id').addEventListener('change', function () {
+                var option = this.options[this.selectedIndex];
+                if (!option.value) {
+                    return;
+                }
+                document.getElementById('title').value = option.dataset.title || '';
+                if (window.jQuery && $('#content').summernote) {
+                    $('#content').summernote('code', option.dataset.content || '');
+                } else {
+                    document.getElementById('content').value = option.dataset.content || '';
+                }
+            });
 
             function initUserSelect(data) {
                 $('#roles').select2();

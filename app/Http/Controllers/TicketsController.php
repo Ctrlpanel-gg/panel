@@ -55,14 +55,7 @@ class TicketsController extends Controller
         ];
 
         if ($generalSettings->recaptcha_version) {
-            switch ($generalSettings->recaptcha_version) {
-                case "v2":
-                    $validateData['g-recaptcha-response'] = ['required', 'recaptcha'];
-                    break;
-                case "v3":
-                    $validateData['g-recaptcha-response'] = ['required', 'recaptchav3:recaptchathree,0.5'];
-                    break;
-            }
+            $validateData['captcha'] = ['required', 'captcha'];
         }
 
         $validator = Validator::make($request->all(), $validateData);
@@ -192,6 +185,8 @@ class TicketsController extends Controller
 
     public function dataTable()
     {
+        $this->checkAnyPermission([self::READ_PERMISSION, self::WRITE_PERMISSION]);
+
         $query = Ticket::where('user_id', Auth::user()->id)->get();
 
         return datatables($query)
