@@ -51,15 +51,12 @@ class NotificationTemplateController extends Controller
                     return '';
                 }
 
-                return '
-                            <a data-content="'.__('Edit').'" data-toggle="popover" data-trigger="hover" data-placement="top" href="'.route('admin.notification-templates.edit', $template->id).'" class="btn btn-sm btn-info mr-1"><i class="fas fa-pen"></i></a>
-
-                           <form class="d-inline" onsubmit="return submitResult(this);" method="post" action="'.route('admin.notification-templates.destroy', $template->id).'">
-                            '.csrf_field().'
-                            '.method_field('DELETE').'
-                           <button data-content="'.__('Delete').'" data-toggle="popover" data-trigger="hover" data-placement="top" class="btn btn-sm btn-danger mr-1"><i class="fas fa-trash"></i></button>
-                       </form>
-                ';
+                return
+                    '<a data-content="' . __('Edit') . '" data-toggle="popover" data-trigger="hover" data-placement="top" href="' . route('admin.notification-templates.edit', $template->id) . '" class="btn btn-sm btn-info mr-1"><i class="fas fa-pen"></i></a>
+                    <form class="d-inline" onsubmit="return submitResult(this);" method="post" action="' . route('admin.notification-templates.destroy', $template->id) . '">'
+                    . csrf_field() . method_field('DELETE') . '
+                        <button data-content="' . __('Delete') . '" data-toggle="popover" data-trigger="hover" data-placement="top" class="btn btn-sm btn-danger"><i class="fas fa-trash"></i></button>
+                    </form>';
             })
             ->editColumn('created_at', function (NotificationTemplate $template) {
                 return $template->created_at ? $template->created_at->diffForHumans() : '';

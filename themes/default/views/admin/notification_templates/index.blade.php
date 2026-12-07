@@ -43,7 +43,7 @@
                             <th>{{__('Name')}}</th>
                             <th>{{__('Title')}}</th>
                             <th>{{__('Created at')}}</th>
-                            <th></th>
+                            <th style="width: 80px;"></th>
                         </tr>
                         </thead>
                         <tbody>

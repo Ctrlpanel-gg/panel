@@ -79,7 +79,7 @@
                                 <div class="form-group">
                                     <label for="template_id">{{__('Notification template')}}</label>
                                     <select id="template_id" name="template_id" class="form-control">
-                                        <option value="">{{__('No template - write your own below')}}</option>
+                                        <option value="">{{__('No template')}}</option>
                                         @foreach($templates as $template)
                                             <option value="{{$template->id}}" data-title="{{ $template->title }}" data-content="{{ $template->content }}" @selected(old('template_id') == $template->id)>{{$template->name}}</option>
                                         @endforeach
