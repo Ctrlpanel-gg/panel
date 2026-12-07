@@ -194,6 +194,28 @@ class SettingsController extends Controller
                 }
             }
 
+            foreach ($optionInputData as $key => $definition) {
+                if (!is_array($definition) || ($definition['type'] ?? null) !== 'button') {
+                    continue;
+                }
+
+                $optionsData[$key] = [
+                    'value' => null,
+                    'label' => $definition['label'] ?? ucwords(str_replace('_', ' ', $key)),
+                    'type' => 'button',
+                    'text' => $definition['text'] ?? null,
+                    'description' => $definition['description'] ?? '',
+                    'options' => $definition['options'] ?? [],
+                    'identifier' => $definition['identifier'] ?? 'option',
+                    'section' => $definition['section'] ?? null,
+                    'visible_when' => $definition['visible_when'] ?? null,
+                    'suffix' => $definition['suffix'] ?? null,
+                    'route' => $definition['route'] ?? null,
+                    'icon' => $definition['icon'] ?? null,
+                    'permission' => $definition['permission'] ?? null,
+                ];
+            }
+
             // Payment gateway fee settings are managed by the core for every
             // gateway, so gateway creators do not have to declare them.
             if (GatewayFeeSettings::isGatewaySettings($className)) {

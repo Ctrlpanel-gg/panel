@@ -71,6 +71,12 @@ class MailSettings extends Settings
             'category_icon' => 'fas fa-envelope',
             'position' => 4,
             'category_description' => 'Configure the mail transport and sender used by the panel',
+            'sections' => [
+                'test' => [
+                    'label' => 'Test',
+                    'description' => 'Check that your mail configuration works',
+                ],
+            ],
             'mail_host' => [
                 'label' => 'Mail Host',
                 'type' => 'string',
@@ -115,6 +121,15 @@ class MailSettings extends Settings
                 'label' => 'Mail Mailer',
                 'type' => 'string',
                 'description' => 'The mailer of your mail server',
+            ],
+            'test_mail' => [
+                'label' => 'Test Email',
+                'text' => 'Send test email',
+                'type' => 'button',
+                'section' => 'test',
+                'route' => 'admin.settings.testMail',
+                'permission' => 'settings.mail.write',
+                'description' => 'Sends a test email to your own email address using the mail settings above',
             ],
         ];
     }
