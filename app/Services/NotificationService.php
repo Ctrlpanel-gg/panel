@@ -40,20 +40,16 @@ class NotificationService
     }
 
     /**
-     * Replace placeholders (e.g. {{ user.username }}) with the given
-     * user's details. User-scoped tokens get that user's values, so
-     * this must be called once per user, not once for the whole
-     * notification.
-     * Any whitespace inside the braces is tolerated and unknown
-     * placeholders are left untouched.
+     * Replace {{ value }} placeholders with the given user's details.
+     *
+     * Each recipient gets their own values, so this must be called once per user. Unknown placeholders are left untouched.
      */
     public function replacePlaceholders(string $text, User $user): string
     {
         $placeholders = self::placeholders();
 
         return preg_replace_callback(
-            // /u so \s also matches non-breaking spaces; summernote stores
-            // typed spaces both as U+00A0 and as literal "&nbsp;" entities.
+            // /u so \s also matches summernote's non-breaking spaces (U+00A0, &nbsp;)
             '/{{(?:\s|&nbsp;|\x{00A0})*([a-z_.]+)(?:\s|&nbsp;|\x{00A0})*}}/u',
             fn (array $matches) => isset($placeholders[$matches[1]])
                 ? $placeholders[$matches[1]]($user)

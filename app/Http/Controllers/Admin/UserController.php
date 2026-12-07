@@ -433,9 +433,6 @@ class UserController extends Controller
         ]);
 
         // A template fills in any title/content the admin left blank.
-        // If the template was deleted since the form was shown, the
-        // exists rule above already rejects the request, so the form
-        // keeps working with manually entered text instead.
         $template = !empty($data['template_id'])
             ? NotificationTemplate::find($data['template_id'])
             : null;
@@ -487,8 +484,7 @@ class UserController extends Controller
         $successCount = 0;
         foreach ($users as $user) {
             try {
-                // Placeholders are replaced per user, so each recipient
-                // gets their own username, email, credits and so on.
+                // Each recipient gets their own placeholder values.
                 $userTitle = $this->notificationService
                     ->replacePlaceholders($title, $user);
                 $userContent = $this->notificationService

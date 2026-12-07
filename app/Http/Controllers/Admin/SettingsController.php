@@ -462,10 +462,7 @@ class SettingsController extends Controller
     }
 
     /**
-     * Send a test email using the panel's current mail/SMTP settings.
-     *
-     * The email always goes to the currently logged-in admin user's own
-     * email address. There is no recipient input.
+     * Send a test email to the logged-in admin's own address using the current mail settings.
      */
     public function testMail()
     {
@@ -478,13 +475,11 @@ class SettingsController extends Controller
                 ->with('error', __('Could not send a test email: the logged-in admin user has no email address.'));
         }
 
-        // Apply the saved mail settings to the runtime mail config, so the
-        // test uses exactly what is configured on the Mail settings page.
+        // Use exactly what is configured on the Mail settings page.
         app(MailSettings::class)->setConfig();
 
         try {
-            // Not queued: a test email must send (or fail) straight away so
-            // the admin gets immediate feedback on the mail settings.
+            // Sent sync, not queued, so the admin gets immediate feedback.
             $user->notify(new TestEmailNotification());
         } catch (\Throwable $e) {
             Log::warning('CtrlPanel test email failed: ' . $e->getMessage());
