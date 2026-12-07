@@ -3,8 +3,10 @@
 namespace App\Services;
 
 use App\Classes\HtmlSanitizer;
+use App\Facades\Currency;
 use App\Models\User;
 use App\Notifications\DynamicNotification;
+use App\Settings\GeneralSettings;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Support\Facades\Notification;
@@ -12,60 +14,50 @@ use Illuminate\Support\Facades\Notification;
 class NotificationService
 {
     /**
-     * Placeholders supported in notification titles and content.
-     * Unknown placeholders are left untouched.
+     * Placeholder key to value map. The key is the part between
+     * the curly braces, e.g. "user.username" for "{{ user.username }}".
+     *
+     * @return array<string, callable(User): string>
+     */
+    public static function placeholders(): array
+    {
+        return [
+            'user.username' => fn (User $user) => (string) $user->name,
+            'user.email' => fn (User $user) => (string) $user->email,
+            'user.credits' => fn (User $user) => Currency::formatForDisplay($user->credits),
+            'credits_name' => fn () => app(GeneralSettings::class)->credits_display_name,
+        ];
+    }
+
+    /**
+     * Placeholder tokens shown to admins, e.g. "{{ user.username }}".
      *
      * @return array<int, string>
      */
     public static function availablePlaceholders(): array
     {
-        return [
-            '{{user.username}}',
-            '{{user.email}}',
-            '{{user.id}}',
-            '{{user.pterodactyl_id}}',
-            '{{user.credits}}',
-        ];
+        return array_map(fn (string $key) => "{{ {$key} }}", array_keys(self::placeholders()));
     }
 
     /**
-     * Replace {{user.*}} placeholders with the given user's details.
-     * Each recipient gets their own values, so this must be called
-     * once per user, not once for the whole notification.
+     * Replace placeholders (e.g. {{ user.username }}) with the given
+     * user's details. User-scoped tokens get that user's values, so
+     * this must be called once per user, not once for the whole
+     * notification.
+     * Any whitespace inside the braces is tolerated and unknown
+     * placeholders are left untouched.
      */
     public function replacePlaceholders(string $text, User $user): string
     {
-        $name = (string) $user->name;
-        $email = (string) $user->email;
-        $id = (string) $user->id;
-        $pterodactylId = (string) ($user->pterodactyl_id ?? '');
-        $credits = (string) $user->credits;
+        $placeholders = self::placeholders();
 
-        return str_replace(
-            [
-                '{{user.username}}',
-                '{{ user.username }}',
-                '{{user.email}}',
-                '{{ user.email }}',
-                '{{user.id}}',
-                '{{ user.id }}',
-                '{{user.pterodactyl_id}}',
-                '{{ user.pterodactyl_id }}',
-                '{{user.credits}}',
-                '{{ user.credits }}',
-            ],
-            [
-                $name,
-                $name,
-                $email,
-                $email,
-                $id,
-                $id,
-                $pterodactylId,
-                $pterodactylId,
-                $credits,
-                $credits,
-            ],
+        return preg_replace_callback(
+            // /u so \s also matches non-breaking spaces; summernote stores
+            // typed spaces both as U+00A0 and as literal "&nbsp;" entities.
+            '/{{(?:\s|&nbsp;|\x{00A0})*([a-z_.]+)(?:\s|&nbsp;|\x{00A0})*}}/u',
+            fn (array $matches) => isset($placeholders[$matches[1]])
+                ? $placeholders[$matches[1]]($user)
+                : $matches[0],
             $text
         );
     }
