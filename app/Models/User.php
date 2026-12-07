@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Notifications\Auth\QueuedVerifyEmail;
 use App\Notifications\WelcomeMessage;
 use App\Classes\PterodactylClient;
+use App\Jobs\SendUserCreatedWebhook;
 use App\Facades\Currency;
 use App\Settings\PterodactylSettings;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
@@ -110,6 +111,17 @@ class User extends Authenticatable implements MustVerifyEmail
 
         static::created(function (User $user) {
             $user->notify(new WelcomeMessage($user));
+
+            try {
+                SendUserCreatedWebhook::dispatch([
+                    'id' => $user->id,
+                    'username' => $user->name,
+                    'email' => $user->email,
+                    'created_at' => $user->created_at?->toIso8601String(),
+                ]);
+            } catch (\Throwable $e) {
+                Log::warning('Webhook user.created dispatch failed: ' . $e->getMessage());
+            }
         });
 
         static::deleting(function (User $user) {

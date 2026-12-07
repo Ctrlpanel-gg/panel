@@ -120,6 +120,11 @@ class PermissionGroups
         'admin.notification_templates.write'
     ];
 
+    const WEBHOOKS_PERMISSIONS = [
+        'admin.webhooks.read',
+        'admin.webhooks.write'
+    ];
+
     const PAYMENTS_PERMISSIONS = [
         'admin.payments.read',
         'admin.payments.write'
