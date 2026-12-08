@@ -5,12 +5,12 @@
         <div class="container-fluid">
             <div class="row mb-2">
                 <div class="col-sm-6">
-                    <h1>{{__('Discord Webhooks')}}</h1>
+                    <h1>{{__('Webhooks')}}</h1>
                 </div>
                 <div class="col-sm-6">
                     <ol class="breadcrumb float-sm-right">
                         <li class="breadcrumb-item"><a href="{{route('home')}}">{{__('Dashboard')}}</a></li>
-                        <li class="breadcrumb-item"><a class="text-muted" href="{{route('admin.webhooks.index')}}">{{__('Discord Webhooks')}}</a></li>
+                        <li class="breadcrumb-item"><a class="text-muted" href="{{route('admin.webhooks.index')}}">{{__('Webhooks')}}</a></li>
                     </ol>
                 </div>
             </div>
@@ -22,19 +22,19 @@
             <div class="card">
                 <div class="card-header">
                     <div class="d-flex justify-content-between">
-                        <h5 class="card-title"><i class="fas fa-plug mr-2"></i>{{__('Discord Webhooks')}}</h5>
+                        <h5 class="card-title"><i class="fas fa-plug mr-2"></i>{{__('Webhooks')}}</h5>
                         @can('admin.webhooks.write')
                             <a href="{{route('admin.webhooks.create')}}" class="btn btn-sm btn-primary"><i class="fas fa-plus mr-1"></i>{{__('Create new')}}</a>
                         @endcan
                     </div>
                 </div>
                 <div class="card-body table-responsive">
-                    <p class="text-muted">{{__('Discord webhooks are sent when a user is created.')}}</p>
                     <table class="table table-striped">
                         <thead>
                         <tr>
                             <th>{{__('Name')}}</th>
-                            <th>{{__('Discord webhook URL')}}</th>
+                            <th>{{__('Type')}}</th>
+                            <th>{{__('URL')}}</th>
                             <th>{{__('Enabled')}}</th>
                             <th>{{__('Created at')}}</th>
                             <th></th>
@@ -44,6 +44,7 @@
                         @forelse($webhooks as $webhook)
                             <tr>
                                 <td>{{ $webhook->name }}</td>
+                                <td>{{ $webhook->type === 'discord' ? __('Discord') : __('Generic') }}</td>
                                 <td>{{ $webhook->url }}</td>
                                 <td>{{ $webhook->enabled ? __('Yes') : __('No') }}</td>
                                 <td>{{ $webhook->created_at ? $webhook->created_at->diffForHumans() : '' }}</td>
@@ -59,7 +60,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="5">{{__('No Discord webhooks yet.')}}</td>
+                                <td colspan="6">{{__('No webhooks yet.')}}</td>
                             </tr>
                         @endforelse
                         </tbody>

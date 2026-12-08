@@ -9,6 +9,7 @@ class Webhook extends Model
     protected $fillable = [
         'name',
         'url',
+        'type',
         'enabled',
     ];
 

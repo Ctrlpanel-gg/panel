@@ -29,12 +29,25 @@ class SendUserCreatedWebhook implements ShouldQueue
         try {
             $webhooks = Webhook::where('enabled', true)->get();
         } catch (\Throwable $e) {
-            Log::warning('Discord webhook user created lookup failed: ' . $e->getMessage());
+            Log::warning('Webhook user created lookup failed: ' . $e->getMessage());
 
             return;
         }
 
-        $payload = [
+        $genericPayload = [
+            'event' => 'user.created',
+            'timestamp' => now()->toIso8601String(),
+            'data' => [
+                'user' => [
+                    'id' => $this->user['id'] ?? null,
+                    'username' => $this->user['username'] ?? null,
+                    'email' => $this->user['email'] ?? null,
+                    'created_at' => $this->user['created_at'] ?? null,
+                ],
+            ],
+        ];
+
+        $discordPayload = [
             'content' => 'New user created: ' . ($this->user['username'] ?? 'Unknown')
                 . ' (' . ($this->user['email'] ?? 'no email') . ')'
                 . "\nUser ID: " . ($this->user['id'] ?? 'unknown')
@@ -43,13 +56,14 @@ class SendUserCreatedWebhook implements ShouldQueue
 
         foreach ($webhooks as $webhook) {
             try {
+                $payload = $webhook->type === 'discord' ? $discordPayload : $genericPayload;
                 $response = Http::timeout(5)->post($webhook->url, $payload);
 
                 if ($response->failed()) {
-                    Log::warning('Discord webhook user created failed for webhook ' . $webhook->id . ': HTTP ' . $response->status());
+                    Log::warning('Webhook user created failed for webhook ' . $webhook->id . ': HTTP ' . $response->status());
                 }
             } catch (\Throwable $e) {
-                Log::warning('Discord webhook user created failed for webhook ' . $webhook->id . ': ' . $e->getMessage());
+                Log::warning('Webhook user created failed for webhook ' . $webhook->id . ': ' . $e->getMessage());
             }
         }
     }

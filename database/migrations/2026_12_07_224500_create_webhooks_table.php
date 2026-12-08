@@ -11,6 +11,7 @@ return new class extends Migration
         Schema::create('webhooks', function (Blueprint $table) {
             $table->id();
             $table->string('name');
+            $table->string('type')->default('generic');
             $table->string('url', 2048);
             $table->boolean('enabled')->default(true);
             $table->timestamps();

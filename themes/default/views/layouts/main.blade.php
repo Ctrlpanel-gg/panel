@@ -446,7 +446,7 @@
                             <a href="{{ route('admin.webhooks.index') }}"
                                class="nav-link @if (Request::routeIs('admin.webhooks.*')) active @endif">
                                 <i class="nav-icon fas fa-plug"></i>
-                                <p>{{ __('Discord Webhooks') }}</p>
+                                <p>{{ __('Webhooks') }}</p>
                             </a>
                         </li>
                     @endcanany

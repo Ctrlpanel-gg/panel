@@ -5,12 +5,12 @@
         <div class="container-fluid">
             <div class="row mb-2">
                 <div class="col-sm-6">
-                    <h1>{{__('Discord Webhooks')}}</h1>
+                    <h1>{{__('Webhooks')}}</h1>
                 </div>
                 <div class="col-sm-6">
                     <ol class="breadcrumb float-sm-right">
                         <li class="breadcrumb-item"><a href="{{route('home')}}">{{__('Dashboard')}}</a></li>
-                        <li class="breadcrumb-item"><a href="{{route('admin.webhooks.index')}}">{{__('Discord Webhooks')}}</a></li>
+                        <li class="breadcrumb-item"><a href="{{route('admin.webhooks.index')}}">{{__('Webhooks')}}</a></li>
                         <li class="breadcrumb-item"><a class="text-muted" href="{{route('admin.webhooks.create')}}">{{__('Create')}}</a></li>
                     </ol>
                 </div>
@@ -37,10 +37,22 @@
                                 </div>
 
                                 <div class="form-group">
-                                    <label for="url">{{__('Discord webhook URL')}}</label>
+                                    <label for="type">{{__('Type')}}</label>
+                                    <select id="type" name="type" class="form-control @error('type') is-invalid @enderror">
+                                        <option value="generic" @selected(old('type', 'generic') === 'generic')>{{__('Generic')}}</option>
+                                        <option value="discord" @selected(old('type') === 'discord')>{{__('Discord')}}</option>
+                                    </select>
+                                    <small class="form-text text-muted">{{__('Generic sends a JSON event to any URL. Discord sends a message to a Discord channel webhook URL.')}}</small>
+                                    @error('type')
+                                    <div class="invalid-feedback">{{ $message }}</div>
+                                    @enderror
+                                </div>
+
+                                <div class="form-group">
+                                    <label for="url">{{__('Webhook URL')}}</label>
                                     <input value="{{old('url')}}" id="url" name="url" type="url"
-                                           class="form-control @error('url') is-invalid @enderror" placeholder="https://discord.com/api/webhooks/..." required="required">
-                                    <small class="form-text text-muted">{{__('Paste a Discord channel webhook URL. A message is sent there when a user is created.')}}</small>
+                                           class="form-control @error('url') is-invalid @enderror" placeholder="https://example.com/webhook" required="required">
+                                    <small class="form-text text-muted">{{__('A webhook is sent to this URL when a user is created. For Discord type, paste a Discord channel webhook URL.')}}</small>
                                     @error('url')
                                     <div class="invalid-feedback">{{ $message }}</div>
                                     @enderror

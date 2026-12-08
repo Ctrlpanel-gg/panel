@@ -33,26 +33,26 @@ class WebhookController extends Controller
 
         $request->validate([
             'name' => 'required|string|max:191',
-            'url' => [
-                'required',
-                'url',
-                'string',
-                'max:2048',
-                'regex:/^https:\/\/(discord\.com|discordapp\.com|canary\.discord\.com|ptb\.discord\.com)\/api\/webhooks\/\d+\/[\w-]+$/',
-            ],
+            'type' => 'required|string|in:generic,discord',
+            'url' => 'required|url|string|max:2048',
             'enabled' => 'nullable|boolean',
-        ], [
-            'url.regex' => __('The URL must be a Discord webhook URL.'),
         ]);
+
+        if ($request->type === 'discord'
+            && !preg_match('#^https://(discord\.com|discordapp\.com|canary\.discord\.com|ptb\.discord\.com)/api/webhooks/\d+/[\w-]+$#', $request->url)) {
+            return redirect()->back()->withInput()
+                ->withErrors(['url' => __('The URL must be a Discord webhook URL.')]);
+        }
 
         Webhook::create([
             'name' => $request->name,
             'url' => $request->url,
+            'type' => $request->type,
             'enabled' => $request->boolean('enabled'),
         ]);
 
         return redirect()->route('admin.webhooks.index')
-            ->with('success', __('Discord webhook has been created!'));
+            ->with('success', __('Webhook has been created!'));
     }
 
     public function destroy(Webhook $webhook)
@@ -62,6 +62,6 @@ class WebhookController extends Controller
         $webhook->delete();
 
         return redirect()->back()
-            ->with('success', __('Discord webhook has been removed!'));
+            ->with('success', __('Webhook has been removed!'));
     }
 }
