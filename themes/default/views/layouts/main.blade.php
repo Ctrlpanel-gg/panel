@@ -413,7 +413,11 @@
                         @endforeach
                     @endif
 
-                    @canany(PermissionGroups::USEFUL_LINKS_PERMISSIONS)
+                    @canany(array_merge(
+                        PermissionGroups::USEFUL_LINKS_PERMISSIONS,
+                        PermissionGroups::NOTIFICATION_TEMPLATES_PERMISSIONS,
+                        PermissionGroups::WEBHOOKS_PERMISSIONS
+                    ))
                         <li class="nav-header">{{ __('Other') }}</li>
                     @endcanany
 
@@ -433,6 +437,16 @@
                                class="nav-link @if (Request::routeIs('admin.notification-templates.*')) active @endif">
                                 <i class="nav-icon fas fa-envelope-open-text"></i>
                                 <p>{{ __('Notification Templates') }}</p>
+                            </a>
+                        </li>
+                    @endcanany
+
+                    @canany(PermissionGroups::WEBHOOKS_PERMISSIONS)
+                        <li class="nav-item">
+                            <a href="{{ route('admin.webhooks.index') }}"
+                               class="nav-link @if (Request::routeIs('admin.webhooks.*')) active @endif">
+                                <i class="nav-icon fas fa-plug"></i>
+                                <p>{{ __('Webhooks') }}</p>
                             </a>
                         </li>
                     @endcanany
