@@ -21,6 +21,7 @@ use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 
 
 class TicketsController extends Controller
@@ -52,6 +53,7 @@ class TicketsController extends Controller
             'ticketcategory' => 'required|numeric',
             'priority' => ['required', 'in:Low,Medium,High'],
             'message' => 'required|string|min:10|max:2000',
+            'server' => ['nullable', Rule::exists('servers', 'id')->where('user_id', Auth::user()->id)],
         ];
 
         if ($generalSettings->recaptcha_version) {
@@ -102,7 +104,7 @@ class TicketsController extends Controller
         }
         $ticketcomments = $ticket->ticketcomments;
         $ticketcategory = $ticket->ticketcategory;
-        $server = Server::where('id', $ticket->server)->first();
+        $server = Server::where('id', $ticket->server)->where('user_id', $ticket->user_id)->first();
         $pterodactyl_url = $ptero_settings->panel_url;
 
         return view('ticket.show', compact('ticket', 'ticketcategory', 'ticketcomments', 'server', 'pterodactyl_url'));
