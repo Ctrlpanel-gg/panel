@@ -2,48 +2,49 @@
 
 namespace App\Console\Commands;
 
+use App\Console\Commands\Concerns\InteractsWithSettings;
 use Illuminate\Console\Command;
 
 class GetSettingCommand extends Command
 {
-  /**
-   * The name and signature of the console command.
-   *
-   * @var string
-   */
-  protected $signature = 'settings:get {class : Settings Class (Example: GeneralSettings)} {key} {--sameline : Outputs the result without newline, useful for implementing in scripts.}';
+    use InteractsWithSettings;
 
-  /**
-   * The console command description.
-   *
-   * @var string
-   */
-  protected $description = 'Gets value of a setting key and decrypts it if needed.';
+    /**
+     * The name and signature of the console command.
+     *
+     * @var string
+     */
+    protected $signature = 'settings:get {class : Settings short name (Example: GeneralSettings, StripeSettings) or fully qualified class name (Example: App\\Extensions\\PaymentGateways\\Stripe\\StripeSettings)} {key : Unique setting key} {--sameline : Outputs the result without newline, useful for implementing in scripts.}';
 
-  /**
-   * Execute the console command.
-   *
-   * @return int
-   */
-  public function handle()
-  {
+    /**
+     * The console command description.
+     *
+     * @var string
+     */
+    protected $description = 'Gets value of a setting key and decrypts it if needed.';
 
-    $class = $this->argument('class');
-    $key = $this->argument('key');
-    $sameline = $this->option('sameline');
+    /**
+     * Execute the console command.
+     *
+     * @return int
+     */
+    public function handle(): int
+    {
+        $class = (string) $this->argument('class');
+        $key = (string) $this->argument('key');
+        $sameline = (bool) $this->option('sameline');
 
-    try {
-      $settings_class = "App\\Settings\\$class";
-      $settings = new $settings_class();
+        try {
+            $settings = $this->makeSettings($class);
+            $value = $this->getSettingValue($settings, $key);
 
-      $this->output->write($settings->$key, !$sameline);
+            $this->output->write($this->formatSettingsValue($value), !$sameline);
 
-      return Command::SUCCESS;
-    } catch (\Throwable $th) {
-      $this->error('Error: ' . $th->getMessage());
-      return Command::FAILURE;
+            return Command::SUCCESS;
+        } catch (\Throwable $th) {
+            $this->reportSettingsError($th);
+
+            return Command::FAILURE;
+        }
     }
-
-    return Command::SUCCESS;
-  }
 }
