@@ -298,15 +298,14 @@ class ServerController extends Controller
             $nestAttrs = $relationships['nest']['attributes'] ?? [];
             $nodeAttrs = $relationships['node']['attributes'] ?? [];
 
-            $server->location = $locationAttrs['long'] ?? $locationAttrs['short'] ?? null;
-            $server->egg = $eggAttrs['name'] ?? null;
-            $server->nest = $nestAttrs['name'] ?? null;
-            $server->node = $nodeAttrs['name'] ?? null;
-
             if (isset($serverInfo['name']) && $server->name !== $serverInfo['name']) {
                 $server->name = $serverInfo['name'];
                 $server->save();
             }
+            $server->location = $locationAttrs['long'] ?? $locationAttrs['short'] ?? null;
+            $server->egg = $eggAttrs['name'] ?? null;
+            $server->nest = $nestAttrs['name'] ?? null;
+            $server->node = $nodeAttrs['name'] ?? null;
 
             if ($server->product_id) {
                 $server->setRelation('product', Product::find($server->product_id));
