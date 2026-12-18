@@ -6,8 +6,8 @@ use App\Classes\TwoFactorExtension;
 use App\Models\User;
 use App\Models\UserTwoFactorMethod;
 use App\Services\TwoFactor\TwoFactorService;
-use App\Extensions\TwoFactor\Totp\TotpService;
-use App\Extensions\TwoFactor\Totp\RecoveryCodeService;
+use App\Extensions\TwoFactor\Totp\Services\TotpService;
+use App\Extensions\TwoFactor\Totp\Services\RecoveryCodeService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
@@ -103,7 +103,9 @@ class TotpExtension extends TwoFactorExtension
             ]);
         }
 
-        if (!$this->totpService->verifyCode($pendingSecret, $request->input('code'))) {
+        $timestamp = $this->totpService->verifyCode($pendingSecret, $request->input('code'), 0);
+
+        if ($timestamp === false) {
             throw ValidationException::withMessages([
                 'code' => [__('The provided two-factor authentication code was invalid.')],
             ]);
@@ -118,6 +120,7 @@ class TotpExtension extends TwoFactorExtension
                 'is_enabled' => true,
                 'totp_secret' => encrypt($pendingSecret),
                 'totp_recovery_codes' => encrypt($recoveryCodes),
+                'totp_last_timestamp' => $timestamp,
             ]
         );
 
@@ -201,7 +204,29 @@ class TotpExtension extends TwoFactorExtension
 
         if (strlen($code) === 6 && ctype_digit($code)) {
             if ($method->totp_secret) {
-                return $this->totpService->verifyCode(decrypt($method->totp_secret), $code);
+                $timestamp = $this->totpService->verifyCode(
+                    decrypt($method->totp_secret),
+                    $code,
+                    (int) ($method->totp_last_timestamp ?? 0)
+                );
+
+                if ($timestamp === false) {
+                    return false;
+                }
+
+                $updated = UserTwoFactorMethod::query()
+                    ->where('id', $method->id)
+                    ->where(function ($query) use ($timestamp) {
+                        $query->whereNull('totp_last_timestamp')
+                            ->orWhere('totp_last_timestamp', '<', $timestamp);
+                    })
+                    ->update(['totp_last_timestamp' => $timestamp]);
+
+                if ($updated === 0) {
+                    return false;
+                }
+
+                return true;
             }
         } elseif (strlen($code) === 8 && ctype_alnum($code)) {
             return $this->recoveryCodeService->verify($user, $code);

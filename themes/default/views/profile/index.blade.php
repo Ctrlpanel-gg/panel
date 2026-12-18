@@ -32,8 +32,7 @@
                             <h5><i class="icon fas fa-exclamation-circle"></i>{{ __('Required Email verification!') }}
                             </h5>
                             {{ __('You have not yet verified your email address') }}
-                            <a class="text-primary"
-                                href="{{ route('verification.send') }}">{{ __('Click here to resend verification email') }}</a>
+                            <form class="d-inline" action="{{ route('verification.send') }}" method="post">@csrf<button type="submit" class="text-primary btn btn-link p-0">{{ __('Click here to resend verification email') }}</button></form>
                             <br>
                             {{ __('Please contact support If you didnt receive your verification email.') }}
 
@@ -209,6 +208,11 @@
                                                                     @if ($credits_reward_after_verify_discord)
                                                                         <p>
                                                                             {{ __('By verifying your discord account, you receive an extra :amount credits and increased Server amounts', ['amount' => Currency::formatForDisplay($credits_reward_after_verify_discord)]) }}
+                                                                        </p>
+                                                                    @endif
+                                                                    @if ($require_minimum_account_age)
+                                                                        <p>
+                                                                            {{ __('Your Discord account must be at least :days old to be linked.', ['days' => $minimum_account_age_days . ' days']) }}
                                                                         </p>
                                                                     @endif
                                                                 </div>

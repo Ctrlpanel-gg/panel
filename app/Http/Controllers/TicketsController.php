@@ -185,6 +185,8 @@ class TicketsController extends Controller
 
     public function dataTable()
     {
+        $this->checkAnyPermission([self::READ_PERMISSION, self::WRITE_PERMISSION]);
+
         $query = Ticket::where('user_id', Auth::user()->id)->get();
 
         return datatables($query)
