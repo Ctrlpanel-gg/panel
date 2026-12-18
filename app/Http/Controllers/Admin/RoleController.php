@@ -66,9 +66,15 @@ class RoleController extends Controller
     {
         $this->checkPermission(self::CREATE_PERMISSION);
 
+        $request->validate([
+            'name' => 'required|string|max:191',
+            'color' => ['nullable', 'regex:/^#[0-9a-fA-F]{3,6}$/'],
+            'power' => 'required|integer',
+        ]);
+
         $role = Role::create([
             'name' => $request->name,
-            'color' => $request->color,
+            'color' => $request->color ?? '#ccc',
             'power' => $request->power
         ]);
 
@@ -130,6 +136,12 @@ class RoleController extends Controller
             }
         }
 
+        $request->validate([
+            'name' => 'required|string|max:191',
+            'color' => ['nullable', 'regex:/^#[0-9a-fA-F]{3,8}$/'],
+            'power' => 'required|integer',
+        ]);
+
         //if($role->id == 1 || $role->id == 3 || $role->id == 4){ //dont let the user change the names of these roles
         //    $role->update([
         //        'color' => $request->color
@@ -137,7 +149,7 @@ class RoleController extends Controller
         //}else{
             $role->update([
                 'name' => $request->name,
-                'color' => $request->color,
+                'color' => $request->color ?? '#ccc',
                 'power' => $request->power
             ]);
         //}

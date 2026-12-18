@@ -261,10 +261,12 @@ class HtmlSanitizer
      */
     private function isSafeUrl(string $url, array $allowedSchemes, string $attribute): bool
     {
-        // Strip ASCII tab/CR/LF anywhere in the string, not just at the edges.
-        // Browsers do this before parsing the scheme, so java<tab>script: must
-        // be treated as javascript: here too.
-        $url = preg_replace('/[\t\r\n]/', '', $url);
+        // Strip all C0 control characters (0x00-0x1F) and DEL (0x7F) anywhere
+        // in the string. Browsers strip tab/LF/CR before parsing the scheme;
+        // other control characters are illegal in URLs, so removing them
+        // closes leading-control obfuscation like "\x0Cjavascript:alert(1)"
+        // that would otherwise slip past the ^-anchored scheme check.
+        $url = preg_replace('/[\x00-\x1F\x7F]/', '', $url);
         $url = trim($url);
 
         if ($url === '' || str_starts_with($url, '#')) {

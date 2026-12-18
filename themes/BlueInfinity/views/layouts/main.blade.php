@@ -146,10 +146,13 @@
                             {{-- </a> --}}
                         @if (session()->get('previousUser'))
                             <div class="dropdown-divider"></div>
-                            <a class="dropdown-item" href="{{ route('users.logbackin') }}">
-                                <i class="mr-2 text-gray-400 fas fa-sign-in-alt fa-sm fa-fw"></i>
-                                {{ __('Log back in') }}
-                            </a>
+                            <form action="{{ route('users.logbackin') }}" method="post">
+                                @csrf
+                                <button type="submit" class="dropdown-item text-left">
+                                    <i class="mr-2 text-gray-400 fas fa-sign-in-alt fa-sm fa-fw"></i>
+                                    {{ __('Log back in') }}
+                                </button>
+                            </form>
                         @endif
                         <div class="dropdown-divider"></div>
                         <form method="post" action="{{ route('logout') }}">
@@ -473,8 +476,7 @@
             @if (Auth::user()->created_at->diffInHours(now(), false) > 1)
                 <div class="p-2 m-2 alert alert-warning">
                     <h5><i class="icon fas fa-exclamation-circle"></i> {{ __('Warning!') }}</h5>
-                        {{ __('You have not yet verified your email address') }} <a class="text-primary"
-                            href="{{ route('verification.send') }}">{{ __('Click here to resend verification email') }}</a>
+                        {{ __('You have not yet verified your email address') }} <form class="d-inline" action="{{ route('verification.send') }}" method="post">@csrf<button type="submit" class="text-primary btn btn-link p-0">{{ __('Click here to resend verification email') }}</button></form>
                         <br>
                         {{ __('Please contact support If you didnt receive your verification email.') }}
                 </div>

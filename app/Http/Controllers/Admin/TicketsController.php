@@ -153,13 +153,13 @@ class TicketsController extends Controller
 
         return datatables($query)
             ->addColumn('category', function (Ticket $ticket) {
-                return $ticket->category_name;
+                return e($ticket->category_name ?? '');
             })
             ->editColumn('title', function (Ticket $tickets) {
                 return '<a class="text-info"  href="'.route('admin.ticket.show', ['ticket_id' => $tickets->ticket_id]).'">'.'#'.$tickets->ticket_id.' - '.htmlspecialchars($tickets->title).'</a>';
             })
             ->editColumn('user_id', function (Ticket $tickets) {
-                return '<a href="'.route('admin.users.show', $tickets->user->id).'">'.$tickets->user->name.'</a>';
+                return '<a href="'.route('admin.users.show', $tickets->user->id).'">'.e($tickets->user->name).'</a>';
             })
             ->addColumn('actions', function (Ticket $tickets) {
                 $statusButtonColor = ($tickets->status == "Closed") ? 'btn-success' : 'btn-warning';
@@ -297,7 +297,7 @@ class TicketsController extends Controller
 
         return datatables($query)
             ->editColumn('user', function (TicketBlacklist $blacklist) {
-                return '<a href="'.route('admin.users.show', $blacklist->user->id).'">'.$blacklist->user->name.'</a>';
+                return '<a href="'.route('admin.users.show', $blacklist->user->id).'">'.e($blacklist->user->name).'</a>';
             })
             ->editColumn('status', function (TicketBlacklist $blacklist) {
                 switch ($blacklist->status) {
@@ -314,7 +314,7 @@ class TicketsController extends Controller
                 return '<span class="badge '.$badgeColor.'">'.$text.'</span>';
             })
             ->editColumn('reason', function (TicketBlacklist $blacklist) {
-                return $blacklist->reason;
+                return e($blacklist->reason);
             })
             ->addColumn('actions', function (TicketBlacklist $blacklist) {
                 return '

@@ -5,10 +5,12 @@ namespace App\Http\Controllers\Admin;
 use App\Constants\PermissionGroups;
 use App\Facades\Currency;
 use App\Helpers\ExtensionHelper;
+use App\Notifications\TestEmailNotification;
 use App\Http\Controllers\Controller;
 use App\Classes\HtmlSanitizer;
 use App\Classes\GatewayFeeSettings;
 use App\Settings\GeneralSettings;
+use App\Settings\MailSettings;
 use App\Settings\TermsSettings;
 use App\Settings\TicketSettings;
 use App\Settings\WebsiteSettings;
@@ -17,6 +19,8 @@ use Illuminate\Contracts\View\Factory;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Response;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Redirect;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Facades\Storage;
@@ -188,6 +192,24 @@ class SettingsController extends Controller
                         $optionsData[$key]['converted_value'] = Currency::formatForForm($value);
                     }
                 }
+            }
+
+            foreach ($optionInputData as $key => $definition) {
+                if (!is_array($definition) || ($definition['type'] ?? null) !== 'button') {
+                    continue;
+                }
+
+                $optionsData[$key] = [
+                    'value' => null,
+                    'label' => $definition['label'] ?? ucwords(str_replace('_', ' ', $key)),
+                    'type' => 'button',
+                    'text' => $definition['text'] ?? null,
+                    'description' => $definition['description'] ?? '',
+                    'section' => $definition['section'] ?? null,
+                    'route' => $definition['route'] ?? null,
+                    'icon' => $definition['icon'] ?? null,
+                    'permission' => $definition['permission'] ?? null,
+                ];
             }
 
             // Payment gateway fee settings are managed by the core for every
@@ -433,6 +455,37 @@ class SettingsController extends Controller
 
 
         return Redirect::to('admin/settings' . '#' . $redirectCategory)->with('success', 'Settings updated successfully.');
+    }
+
+    /**
+     * Send a test email to the logged-in admin's own address using the current mail settings.
+     */
+    public function testMail()
+    {
+        $this->checkPermission('settings.mail.write');
+
+        $user = Auth::user();
+
+        if (!$user || empty($user->email)) {
+            return Redirect::to('admin/settings#Mail')
+                ->with('error', __('Could not send a test email: the logged-in admin user has no email address.'));
+        }
+
+        // Use exactly what is configured on the Mail settings page.
+        app(MailSettings::class)->setConfig();
+
+        try {
+            // Sent sync, not queued, so the admin gets immediate feedback.
+            $user->notify(new TestEmailNotification());
+        } catch (\Throwable $e) {
+            Log::warning('CtrlPanel test email failed: ' . $e->getMessage());
+
+            return Redirect::to('admin/settings#Mail')
+                ->with('error', __('Failed to send test email: :error', ['error' => $e->getMessage()]));
+        }
+
+        return Redirect::to('admin/settings#Mail')
+            ->with('success', __('Test email sent to :email.', ['email' => $user->email]));
     }
 
     public function updateIcons(Request $request)

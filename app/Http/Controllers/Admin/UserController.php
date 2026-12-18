@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Events\UserUpdateCreditsEvent;
 use App\Http\Controllers\Controller;
+use App\Models\NotificationTemplate;
 use App\Models\User;
 use App\Notifications\DynamicNotification;
 use App\Services\NotificationService;
@@ -398,7 +399,11 @@ class UserController extends Controller
 
         $roles = Role::all();
 
-        return view('admin.users.notifications')->with(["roles" => $roles]);
+        return view('admin.users.notifications')->with([
+            "roles" => $roles,
+            "templates" => NotificationTemplate::orderBy('name')->get(),
+            "placeholders" => NotificationService::availablePlaceholders(),
+        ]);
     }
 
     /**
@@ -422,9 +427,24 @@ class UserController extends Controller
             'users.*' => 'integer|exists:users,id',
             'roles' => 'array',
             'roles.*' => 'integer|exists:roles,id',
-            'title' => 'required|string|min:1',
-            'content' => 'required|string|min:1',
+            'template_id' => 'nullable|integer|exists:notification_templates,id',
+            'title' => 'nullable|string',
+            'content' => 'nullable|string',
         ]);
+
+        // A template fills in any title/content the admin left blank.
+        $template = !empty($data['template_id'])
+            ? NotificationTemplate::find($data['template_id'])
+            : null;
+
+        $title = ($data['title'] ?? null) ?: ($template ? $template->title : null);
+        $content = ($data['content'] ?? null) ?: ($template ? $template->content : null);
+
+        if (empty($title) || empty($content)) {
+            return redirect()->back()->withErrors([
+                'title' => __('Please enter a title and content, or choose a notification template.'),
+            ])->withInput();
+        }
 
         // Ensure at least one target (all users, specific users, or roles) is selected.
         $hasTarget = $data['all'] ?? false
@@ -437,16 +457,6 @@ class UserController extends Controller
             ])->withInput();
         }
 
-        $mail = null;
-        $database = null;
-        if (in_array('database', $data['via'])) {
-            $database = $this->notificationService->buildDatabaseNotification($data['title'], $data['content']);
-        }
-        if (in_array('mail', $data['via'])) {
-            $mail = (new MailMessage)
-                ->subject($data['title'])
-                ->markdown('mail.custom', ['content' => $data['content']]);
-        }
         $all = $data['all'] ?? false;
         $roles = $data['roles'] ?? false;
 
@@ -474,6 +484,24 @@ class UserController extends Controller
         $successCount = 0;
         foreach ($users as $user) {
             try {
+                // Each recipient gets their own placeholder values.
+                $userTitle = $this->notificationService
+                    ->replacePlaceholders($title, $user);
+                $userContent = $this->notificationService
+                    ->replacePlaceholders($content, $user);
+
+                $database = null;
+                $mail = null;
+                if (in_array('database', $data['via'])) {
+                    $database = $this->notificationService
+                        ->buildDatabaseNotification($userTitle, $userContent);
+                }
+                if (in_array('mail', $data['via'])) {
+                    $mail = (new MailMessage)
+                        ->subject($userTitle)
+                        ->markdown('mail.custom', ['content' => $userContent]);
+                }
+
                 $user->notify(new DynamicNotification($data['via'], $database, $mail));
                 $successCount++;
             } catch (\Throwable $e) {
@@ -545,8 +573,14 @@ class UserController extends Controller
                 $suspendText = $user->isSuspended() ? __('Unsuspend') : __('Suspend');
 
                 return '
-                <a data-content="' . __('Login as User') . '" data-toggle="popover" data-trigger="hover" data-placement="top" href="' . route('admin.users.loginas', $user->id) . '" class="mr-1 btn btn-sm btn-primary"><i class="fas fa-sign-in-alt"></i></a>
-                <a data-content="' . __('Verify') . '" data-toggle="popover" data-trigger="hover" data-placement="top" href="' . route('admin.users.verifyEmail', $user->id) . '" class="mr-1 btn btn-sm btn-info"><i class="fas fa-envelope"></i></a>
+                <form class="d-inline" method="post" action="' . route('admin.users.loginas', $user->id) . '">
+                             ' . csrf_field() . '
+                            <button data-content="' . __('Login as User') . '" data-toggle="popover" data-trigger="hover" data-placement="top" class="mr-1 btn btn-sm btn-primary"><i class="fas fa-sign-in-alt"></i></button>
+                </form>
+                <form class="d-inline" method="post" action="' . route('admin.users.verifyEmail', $user->id) . '">
+                             ' . csrf_field() . '
+                            <button data-content="' . __('Verify') . '" data-toggle="popover" data-trigger="hover" data-placement="top" class="mr-1 btn btn-sm btn-info"><i class="fas fa-envelope"></i></button>
+                </form>
                 <a data-content="' . __('Show') . '" data-toggle="popover" data-trigger="hover" data-placement="top"  href="' . route('admin.users.show', $user->id) . '" class="mr-1 text-white btn btn-sm btn-info"><i class="fas fa-eye"></i></a>
                 <a data-content="' . __('Edit') . '" data-toggle="popover" data-trigger="hover" data-placement="top"  href="' . route('admin.users.edit', $user->id) . '" class="mr-1 btn btn-sm btn-info"><i class="fas fa-pen"></i></a>
                 <form class="d-inline" method="post" action="' . route('admin.users.togglesuspend', $user->id) . '">
@@ -566,7 +600,8 @@ class UserController extends Controller
                 $html = '';
 
                 foreach ($user->roles as $role) {
-                    $html .= "<span style='background-color: $role->color' class='badge'>$role->name</span>";
+                    $color = preg_match('/^#[0-9a-fA-F]{3,8}$/', $role->color) ? $role->color : '#ccc';
+                    $html .= "<span style='background-color: " . e($color) . "' class='badge'>" . e($role->name) . "</span>";
                 }
 
                 return $html;
