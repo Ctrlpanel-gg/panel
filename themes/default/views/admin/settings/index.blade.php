@@ -312,6 +312,19 @@
                                                                             <textarea class="form-control" name="{{ $key }}" rows="3">{{ $value['value'] }}</textarea>
                                                                         @break
 
+                                                                        @case($value['type'] == 'button')
+                                                                            @if (!$value['permission'] || auth()->user()->can($value['permission']))
+                                                                                <button type="submit" formmethod="post"
+                                                                                    formaction="{{ route($value['route']) }}"
+                                                                                    class="btn btn-primary">
+                                                                                    @if ($value['icon'])
+                                                                                        <i class="{{ $value['icon'] }} mr-1"></i>
+                                                                                    @endif
+                                                                                    {{ __($value['text'] ?? $value['label']) }}
+                                                                                </button>
+                                                                            @endif
+                                                                        @break
+
                                                                         @default
                                                                     @endswitch
                                                                     @error($key)

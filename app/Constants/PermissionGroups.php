@@ -115,6 +115,11 @@ class PermissionGroups
         'admin.useful_links.write'
     ];
 
+    const NOTIFICATION_TEMPLATES_PERMISSIONS = [
+        'admin.notification_templates.read',
+        'admin.notification_templates.write'
+    ];
+
     const PAYMENTS_PERMISSIONS = [
         'admin.payments.read',
         'admin.payments.write'

@@ -165,7 +165,7 @@ class UsefulLinkController extends Controller
                 return $link->created_at ? $link->created_at->diffForHumans() : '';
             })
             ->editColumn('icon', function (UsefulLink $link) {
-                return "<i class='{$link->icon}'></i>";
+                return "<i class='".e($link->icon)."'></i>";
             })
             ->rawColumns(['actions', 'icon'])
             ->make();
