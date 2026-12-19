@@ -29,6 +29,7 @@ use App\Helpers\ExtensionHelper;
 use App\Settings\CouponSettings;
 use App\Settings\GeneralSettings;
 use App\Settings\LocaleSettings;
+use App\Settings\UserSettings;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
 
@@ -127,10 +128,24 @@ class PaymentController extends Controller
      * @param  ShopProduct  $shopProduct
      * @return RedirectResponse
      */
-    public function handleFreeProduct(ShopProduct $shopProduct, GeneralSettings $general_settings, ?string $couponCode = null)
+    public function handleFreeProduct(ShopProduct $shopProduct, GeneralSettings $general_settings, UserSettings $user_settings, ?string $couponCode = null)
     {
+        $this->checkPermission(self::BUY_PERMISSION);
+
         /** @var User $user */
         $user = Auth::user();
+
+        if ($shopProduct->disabled) {
+            return redirect()->route('store.index')->with('error', __('This product is currently unavailable.'));
+        }
+
+        if ($user_settings->force_email_verification && !$user->hasVerifiedEmail()) {
+            return redirect()->route('profile.index')->with('error', __('You are required to verify your email address before you can make a purchase.'));
+        }
+
+        if ($user_settings->force_discord_verification && !$user->discordUser) {
+            return redirect()->route('profile.index')->with('error', __('You are required to link your discord account before you can make a purchase.'));
+        }
 
         // Re-validate the coupon under a lock so concurrent checkouts cannot both claim it.
         $payment = DB::transaction(function () use ($shopProduct, $user, $couponCode) {
@@ -175,8 +190,10 @@ class PaymentController extends Controller
         return redirect()->route('home')->with('success', __('Your :credits balance has been increased!', ['credits' => $general_settings->credits_display_name]));
     }
 
-    public function pay(Request $request, GeneralSettings $general_settings)
+    public function pay(Request $request, GeneralSettings $general_settings, UserSettings $user_settings)
     {
+        $this->checkPermission(self::BUY_PERMISSION);
+
         $request->validate([
             'product_id' => ['required', 'exists:shop_products,id'],
             'payment_method' => ['nullable', 'string', 'max:191'],
@@ -188,6 +205,18 @@ class PaymentController extends Controller
             $user = User::findOrFail($user->id);
             $productId = $request->input('product_id');
             $shopProduct = ShopProduct::findOrFail($productId);
+
+            if ($shopProduct->disabled) {
+                return redirect()->route('store.index')->with('error', __('This product is currently unavailable.'));
+            }
+
+            if ($user_settings->force_email_verification && !$user->hasVerifiedEmail()) {
+                return redirect()->route('profile.index')->with('error', __('You are required to verify your email address before you can make a purchase.'));
+            }
+
+            if ($user_settings->force_discord_verification && !$user->discordUser) {
+                return redirect()->route('profile.index')->with('error', __('You are required to link your discord account before you can make a purchase.'));
+            }
 
             $paymentGateway = $request->input('payment_method');
             $couponCode = $request->input('coupon_code');
@@ -207,7 +236,7 @@ class PaymentController extends Controller
                 }
 
                 if ($discountedPrice <= 0) {
-                    return $this->handleFreeProduct($shopProduct, $general_settings, $couponCode);
+                    return $this->handleFreeProduct($shopProduct, $general_settings, $user_settings, $couponCode);
                 }
 
                 $taxValue = $discountedPrice * $shopProduct->getTaxPercent() / 100;
