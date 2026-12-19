@@ -66,9 +66,15 @@ class RoleController extends Controller
     {
         $this->checkPermission(self::CREATE_PERMISSION);
 
+        $request->validate([
+            'name' => 'required|string|max:191',
+            'color' => ['nullable', 'regex:/^#[0-9a-fA-F]{3,6}$/'],
+            'power' => 'required|integer',
+        ]);
+
         $role = Role::create([
             'name' => $request->name,
-            'color' => $request->color,
+            'color' => $request->color ?? '#ccc',
             'power' => $request->power
         ]);
 
@@ -130,6 +136,12 @@ class RoleController extends Controller
             }
         }
 
+        $request->validate([
+            'name' => 'required|string|max:191',
+            'color' => ['nullable', 'regex:/^#[0-9a-fA-F]{3,8}$/'],
+            'power' => 'required|integer',
+        ]);
+
         //if($role->id == 1 || $role->id == 3 || $role->id == 4){ //dont let the user change the names of these roles
         //    $role->update([
         //        'color' => $request->color
@@ -137,7 +149,7 @@ class RoleController extends Controller
         //}else{
             $role->update([
                 'name' => $request->name,
-                'color' => $request->color,
+                'color' => $request->color ?? '#ccc',
                 'power' => $request->power
             ]);
         //}
@@ -198,11 +210,12 @@ class RoleController extends Controller
                 return '
                             <a title="Edit" href="'.route("admin.roles.edit", $role).'" class="btn btn-sm btn-info"><i
                                     class="fa fas fa-edit"></i></a>
-                            <form class="d-inline" method="post" action="'.route("admin.roles.destroy", $role).'">
-                            ' . csrf_field() . '
-                            ' . method_field("DELETE") . '
-                                <button title="Delete" type="submit" class="btn btn-sm btn-danger confirm"><i
-                                        class="fa fas fa-trash"></i></button>
+                            <form class="d-inline" onsubmit="return submitResult(this);" method="post" action="'.route("admin.roles.destroy", $role).'">
+                                ' . csrf_field() . '
+                                ' . method_field("DELETE") . '
+                                <button title="Delete" type="submit" class="btn btn-sm btn-danger">
+                                    <i class="fa fas fa-trash"></i>
+                                </button>
                             </form>
                 ';
             })
