@@ -8,6 +8,7 @@ use App\Exceptions\Pterodactyl\PterodactylException;
 use App\Exceptions\Pterodactyl\PterodactylNotFoundException;
 use App\Exceptions\Pterodactyl\PterodactylPermissionException;
 use App\Exceptions\Pterodactyl\PterodactylServerException;
+use App\Helpers\EggVariableHelper;
 use App\Models\Pterodactyl\Egg;
 use App\Models\Pterodactyl\Nest;
 use App\Models\Pterodactyl\Node;
@@ -764,18 +765,13 @@ class PterodactylClient
 
     private function getEnvironmentVariables(Egg $egg, $variables)
     {
-        $environment = [];
-        // Support for front-end and api variables format.
         $variables = collect(is_string($variables) ? json_decode($variables, true) : $variables);
 
-        foreach ($egg->environment as $envVariable) {
-            if ($envVariable['default_value'] !== null && $envVariable['default_value'] !== '') {
-                $environment[$envVariable['env_variable']] = $envVariable['default_value'];
-            }
-        }
+        $defaults = EggVariableHelper::defaultValues($egg->environment);
 
-        $environment = array_merge($environment, $variables->toArray());
-
-        return $environment;
+        return array_merge(
+            $defaults,
+            $variables->only(EggVariableHelper::userSubmittableKeys($egg->environment))->toArray()
+        );
     }
 }
