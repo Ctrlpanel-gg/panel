@@ -296,7 +296,7 @@
                                                             @foreach ($products as $product)
                                                                 @if ($product->id != $server->product->id && $product->disabled == false)
                                                                     <option value="{{ $product->id }}"
-                                                                        @if ($product->doesNotFit) disabled @endif>
+                                                                        @if ($product->doesNotFit || $product->insufficientCredits) disabled @endif>
                                                                         {{ $product->name }} [ {{ $product->display_price }} {{ $credits_display_name }}
                                                                         @php
                                                                             $billingPeriodMap = [
@@ -312,6 +312,8 @@
                                                                         {{ $billingPeriodMap[$product->billing_period] ?? $product->billing_period }}
                                                                         @if ($product->doesNotFit)
                                                                             ] {{ __("Server can't fit on this node") }}
+                                                                        @elseif ($product->insufficientCredits)
+                                                                            ] {{ __("You do not have the required amount of :credits to use this product!", ['credits' => $credits_display_name]) }}
                                                                         @else
                                                                             / {{ __('Required') }}:
                                                                             {{ $product->display_minimum_credits }} {{ $credits_display_name }} ]
