@@ -47,6 +47,12 @@ class TicketsController extends Controller
             return redirect()->back()->with('error', 'Please wait '. RateLimiter::availableIn('ticket-send:'.Auth::user()->id).' seconds before creating a new Ticket');
         }
 
+        //check in blacklist
+        $check = TicketBlacklist::where('user_id', Auth::user()->id)->first();
+        if ($check && $check->status == 'True') {
+            return redirect()->route('ticket.index')->with('error', __("You can't make a ticket because you're on the blacklist for a reason: '" . $check->reason . "', please contact the administrator"));
+        }
+
         $validateData = [
             'title' => 'required|string|max:255',
             'ticketcategory' => 'required|numeric',
