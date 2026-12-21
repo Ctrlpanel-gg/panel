@@ -130,6 +130,10 @@ class ServerCreationService
 
     private function validateAndPrepare(User $user, Product $product, mixed $data): mixed
     {
+        if ($product->disabled) {
+            throw new ServerCreationException('This product is currently unavailable.', 422);
+        }
+
         // Check if user has reached server limit.
         $currentUserServersCount = $user->servers()->count();
 

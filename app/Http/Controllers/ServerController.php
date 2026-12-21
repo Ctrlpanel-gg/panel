@@ -186,6 +186,11 @@ class ServerController extends Controller
         if ($request->has('product')) {
             $product = Product::findOrFail($request->input('product'));
 
+            if ($product->disabled) {
+                return redirect()->route('servers.index')
+                    ->with('error', __('This product is currently unavailable.'));
+            }
+
             $validationResult = $this->validateProductRequirements($product, $request);
             if ($validationResult !== true) {
                 return redirect()->route('servers.index')
@@ -520,6 +525,7 @@ class ServerController extends Controller
 
         return Product::orderBy('price', 'asc')
             ->with('nodes')->with('eggs')
+            ->where('disabled', false)
             ->whereHas('nodes', function (Builder $builder) use ($nodeId) {
                 $builder->where('id', $nodeId);
             })
@@ -548,6 +554,11 @@ class ServerController extends Controller
                     $product->doesNotFit = true;
                 }
 
+                $minCredits = ($product->minimum_credits === null || $product->minimum_credits < $product->price)
+                    ? $product->price
+                    : $product->minimum_credits;
+                $product->insufficientCredits = $user->credits < $minCredits;
+
                 return $product;
             });
     }
@@ -567,6 +578,26 @@ class ServerController extends Controller
                 ->with('error', __('Server is not ready yet. Please wait until it is created.'));
         }
 
+        if (!$this->serverSettings->enable_upgrade) {
+            return redirect()->route('servers.index')
+                ->with('error', __('Server upgrades are currently disabled.'));
+        }
+
+        try {
+            $serverAttributes = $this->pterodactyl->getServerAttributes($server->pterodactyl_id);
+        } catch (Exception $e) {
+            Log::error('Failed to load server info for upgrade', [
+                'server_id' => $server->id,
+                'error' => $e->getMessage(),
+            ]);
+
+            $message = ($e instanceof ServerException || $e instanceof PterodactylException)
+                ? $e->getPublicMessage()
+                : __('Something went wrong. Please try again later.');
+
+            return redirect()->route('servers.index')->with('error', $message);
+        }
+
         if (!$request->has('product_upgrade')) {
             return redirect()->route('servers.show', ['server' => $server->id])
                 ->with('error', __('No product selected for upgrade'));
@@ -581,13 +612,32 @@ class ServerController extends Controller
                 ->with('error', __('Selected product not found'));
         }
 
+        if ($newProduct->disabled
+            || !$newProduct->eggs()->whereKey($serverAttributes['egg'])->exists()
+            || !$newProduct->nodes()->whereKey($serverAttributes['relationships']['node']['attributes']['id'])->exists()) {
+            return redirect()->route('servers.show', ['server' => $server->id])
+                ->with('error', __('This product is not available for this server.'));
+        }
+
+        // Effective minimum credits; same fallback as creation.
+        $minCredits = ($newProduct->minimum_credits === null || $newProduct->minimum_credits < $newProduct->price)
+            ? $newProduct->price
+            : $newProduct->minimum_credits;
+
+        if ($user->credits < $minCredits) {
+            return redirect()->route('servers.show', ['server' => $server->id])
+                ->with('error', __('You do not have the required amount of :credits to use this product!', [
+                    'credits' => $this->generalSettings->credits_display_name,
+                ]));
+        }
+
         try {
             if ($oldProduct->id !== $newProduct->id && $this->productLimitReached($user, $newProduct)) {
                 return redirect()->route('servers.show', ['server' => $server->id])
                     ->with('error', __('You can not create any more Servers with this product!'));
             }
 
-            if (!$this->validateUpgrade($server, $oldProduct, $newProduct)) {
+            if (!$this->validateUpgrade($server, $oldProduct, $newProduct, $serverAttributes)) {
                 return redirect()->route('servers.show', ['server' => $server->id])
                     ->with('error', __('Insufficient resources or credits for upgrade'));
             }
@@ -637,21 +687,9 @@ class ServerController extends Controller
             ->with('success', __('Billing priority updated successfully'));
     }
 
-    private function validateUpgrade(Server $server, Product $oldProduct, Product $newProduct): bool
+    private function validateUpgrade(Server $server, Product $oldProduct, Product $newProduct, array $serverInfo): bool
     {
         $user = Auth::user();
-        if (!$server->product) {
-            return false;
-        }
-
-        if (!$server->pterodactyl_id) {
-            return false;
-        }
-
-        $serverInfo = $this->pterodactyl->getServerAttributes($server->pterodactyl_id);
-        if (!$serverInfo) {
-            return false;
-        }
 
         $nodeId = $serverInfo['relationships']['node']['attributes']['id'];
         $node = Node::findOrFail($nodeId);
