@@ -13,8 +13,12 @@ use Illuminate\Http\Request;
 
 class InvoiceController extends Controller
 {
+    const READ_PERMISSION = "admin.payments.read";
+
     public function downloadAllInvoices()
     {
+        $this->checkPermission(self::READ_PERMISSION);
+
         $zip = new ZipArchive;
         $zip_save_path = storage_path('invoices.zip');
 
@@ -44,6 +48,8 @@ class InvoiceController extends Controller
 
     public function downloadSingleInvoice(Request $request)
     {
+        $this->checkPermission(self::READ_PERMISSION);
+
         $id = $request->input('id');
         try {
             $invoice = Invoice::where('payment_id', '=', $id)->firstOrFail();
