@@ -76,6 +76,9 @@ return [
     'View Notification Templates Backend' => 'admin.notification_templates.read',
     'Manage Notification Templates Backend' => 'admin.notification_templates.write',
 
+    'View Webhooks Backend' => 'admin.webhooks.read',
+    'Manage Webhooks Backend' => 'admin.webhooks.write',
+
 
     'View Payments Backend' => 'admin.payments.read',
     'Manage Payments Backend' => 'admin.payments.write',

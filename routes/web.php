@@ -19,6 +19,7 @@ use App\Http\Controllers\Admin\TicketsController as AdminTicketsController;
 use App\Http\Controllers\Admin\UsefulLinkController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Admin\VoucherController;
+use App\Http\Controllers\Admin\WebhookController;
 use App\Http\Controllers\Admin\CouponController;
 use App\Http\Controllers\Auth\SocialiteController;
 use App\Http\Controllers\HomeController;
@@ -161,6 +162,7 @@ Route::middleware(['auth', 'checkSuspended', 'two_factor.required'])->group(func
         Route::post('users/notifications', [UserController::class, 'notify'])->name('users.notifications.notify');
         Route::get('notification-templates/datatable', [NotificationTemplateController::class, 'datatable'])->name('notification-templates.datatable');
         Route::resource('notification-templates', NotificationTemplateController::class)->except(['show']);
+        Route::resource('webhooks', WebhookController::class)->only(['index', 'create', 'store', 'destroy']);
         Route::post('users/togglesuspend/{user}', [UserController::class, 'toggleSuspended'])->name('users.togglesuspend');
         Route::resource('users', UserController::class)->except(['create', 'store']);
 
