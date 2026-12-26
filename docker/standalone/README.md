@@ -17,7 +17,7 @@ This command will run the latest CtrlPanel Docker image from GitHub Container Re
 
 Recommended way via Docker Compose:
 
-1. Copy and configure your docker compose file to your needs `curl -L -o compose.yaml https://raw.githubusercontent.com/Ctrlpanel-gg/panel/blob/main/docker/standalone/compose.yaml`.
+1. Copy and configure your docker compose file to your needs `curl -L -o compose.yaml https://raw.githubusercontent.com/Ctrlpanel-gg/panel/main/docker/standalone/compose.yaml`.
 2. Create the env file in the same directory as the compose file `touch env_file`.
 3. When installing you need to update the `env_file` file. Change this variable to: `REDIS_HOST=redis`, to use the Redis server which comes with the docker compose installation.
 
@@ -27,8 +27,12 @@ Note that while the container contains the full CtrlPanel installation, you will
 
 ## 🏗️ Migrating from a previous bare metal installation
 
-If you are migrating, from a previous bare metal installation, you can follow the instructions [here]() (Soon on documentation).
+Migration from a bare metal installation is not documented yet.
 
 ## 🧰 Creating your own Docker image
 
-If you want to create your own Docker image, you can follow the instructions [here]() (Soon on documentation).
+To build your own image, run this from the repository root:
+
+```bash
+docker build -f docker/standalone/Dockerfile -t ctrlpanel .
+```

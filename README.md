@@ -19,7 +19,7 @@ CtrlPanel offers an easy-to-use and free billing solution for all starting and e
 ## Features
 
 - Store with Credit-based system
-- Popular payment gateways: PayPal, Stripe, Mollie, MercadoPago and more via thirdparty extensions
+- Popular payment gateways: PayPal, Stripe, Mollie, MercadoPago and more via third-party extensions
 - Dynamic server billing (From hourly to yearly billing cycles)
 - Referral and partner system
 - Vouchers
@@ -30,7 +30,7 @@ CtrlPanel offers an easy-to-use and free billing solution for all starting and e
 - One account per IP registration limit
 - HTTP API
 
-And that's not all! Install CtrlPanel and you will be able to test all the available features that is being improved from version to version.
+And that's not all! Install CtrlPanel and you will be able to test all the available features, which keep improving from version to version.
 
 ## Live Demo
 
@@ -50,7 +50,7 @@ Full installation documentation is available at [ctrlpanel.gg/docs](https://ctrl
 docker run -d -p 8080:80 -p 8443:443 --name ctrlpanel ghcr.io/ctrlpanel-gg/panel:latest
 ```
 
-After starting, configure the database and Pterodactyl connection manually. See [.github/docker/README.md](https://github.com/Ctrlpanel-gg/panel/blob/main/.github/docker/README.md) for what's currently available.
+After starting, configure the database and Pterodactyl connection manually. See [docker/README.md](https://github.com/Ctrlpanel-gg/panel/blob/main/docker/README.md) for what's currently available.
 
 ### Linux
 
