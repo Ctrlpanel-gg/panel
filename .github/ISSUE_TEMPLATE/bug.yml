@@ -22,6 +22,30 @@ body:
         - "development"
     validations:
       required: true
+  - type: input
+    id: release
+    attributes:
+      label: Version
+      description: Release tag, or the commit hash if you use development.
+    validations:
+      required: true
+  - type: dropdown
+    id: install-method
+    attributes:
+      label: Install method
+      options:
+        - Standard (by the documentation)
+        - Docker (beta)
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: php-version
+    attributes:
+      label: PHP version
+      description: Run `php -v` where CtrlPanel is installed.
+    validations:
+      required: true
   - type: textarea
     id: what-happened
     attributes:
@@ -51,8 +75,9 @@ body:
     id: ctrlpanel-logs
     attributes:
       label: CtrlPanel Logs
-      description: Please copy and paste your laravel-log output. You may also provide
-        a link using `tail -n 100 /var/www/ctrlpanel/storage/logs/laravel.log | nc paste.ctrlpanel.gg 9999`
+      description: Remove passwords, API keys, tokens, email and IP addresses before sharing.
+        Please copy and paste your laravel-log output. You may also provide
+        a link using `tail -n 100 "$(ls -t /var/www/ctrlpanel/storage/logs/laravel-*.log | head -n 1)" | nc paste.ctrlpanel.gg 9999`
       render: Shell
   - type: textarea
     id: additional-info
