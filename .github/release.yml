@@ -5,7 +5,13 @@ changelog:
     authors:
       - github-actions
   categories:
-    - title: Features & Improvements
+    - title: Breaking Changes
+      labels:
+        - Breaking change
+    - title: Security
+      labels:
+        - Security
+    - title: New Features & Improvements
       labels:
         - Enhancement
     - title: Bug Fixes
