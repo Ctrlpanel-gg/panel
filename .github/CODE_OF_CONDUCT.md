@@ -37,43 +37,25 @@ Examples of unacceptable behavior:
 
 ## Scope
 
-This Code of Conduct applies within all GitHub spaces of this project,
-including issues, pull requests, discussions, and commit messages. It applies
-when an individual is officially representing the project in any capacity.
+This Code of Conduct applies to all GitHub spaces of this project (including issues, pull requests, discussions, and commit messages) and to our Discord server. It also applies when someone is officially representing the project anywhere else.
 
 ## Reporting
 
-**Bugs and feature requests:** Open a [GitHub Issue][issues].
+To report a Code of Conduct violation, send a direct message on Discord to `1day2die` or `mrweez_` and briefly describe what happened. If your report is about one of them, contact the other. Please don't open a public issue for conduct matters.
 
-**Security vulnerabilities:** Report privately via
-[GitHub Security Advisories][advisories]. After submitting, you may
-optionally send a direct message on Discord to the project owner `1day2die`
-or `mrweez_` with a link to the advisory. This is not required. Do **not**
-open a public issue, comment, or discussion - and do **not** discuss the
-vulnerability publicly anywhere until an official writeup has been published
-by the maintainers. Never send vulnerability details over Discord.
+All reports will be reviewed promptly and fairly. We will respect your privacy and security.
 
-**Code of Conduct violations:** Send a direct message to the project owner
-`1day2die` on Discord, briefly describing the incident. Do not open a public
-issue for conduct-related matters.
-
-All reports will be reviewed and investigated promptly and fairly. The
-privacy and security of the reporter will be respected.
-
-[issues]: https://github.com/CtrlPanel-gg/panel/issues
-[advisories]: https://github.com/CtrlPanel-gg/panel/security/advisories/new
+For bugs and feature requests, open a [GitHub Issue](https://github.com/CtrlPanel-gg/panel/issues). For security vulnerabilities, follow [SECURITY.md](SECURITY.md).
 
 ## Enforcement
 
-Maintainers are responsible for clarifying and enforcing this Code of Conduct.
+Maintainers are responsible for clarifying and enforcing this Code of Conduct. A maintainer named in a report doesn't take part in deciding it.
 
-Enforcement follows a two-step process:
+Depending on how serious the behavior is, we may apply:
 
-1. **Warning** - A private written warning is issued, with clarification of
-   the violation and a request to change the behavior.
-2. **Ban** - A permanent ban from all GitHub spaces of the project if the
-   behavior continues or if the initial violation is severe enough to warrant
-   immediate action.
+1. **Warning:** a private written warning that explains the violation and what needs to change.
+2. **Temporary ban:** no participation on GitHub or Discord for a set period.
+3. **Permanent ban:** for repeated or severe violations.
 
 ## Attribution
 
