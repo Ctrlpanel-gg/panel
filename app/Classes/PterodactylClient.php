@@ -24,7 +24,7 @@ use App\Settings\ServerSettings;
 class PterodactylClient
 {
     /**
-     * Pterodactyl 2.0 rejects any per_page above this.
+     * Highest per_page Pterodactyl 2.0 accepts, anything above is rejected with a 422.
      */
     public const MAX_PER_PAGE = 100;
 
@@ -48,6 +48,7 @@ class PterodactylClient
         try {
             $this->client = $this->client($ptero_settings);
             $this->application = $this->clientAdmin($ptero_settings);
+            // Existing installs may still have a higher limit saved (the old default was 200).
             $this->per_page_limit = min($ptero_settings->per_page_limit, self::MAX_PER_PAGE);
             $this->allocation_limit = $server_settings->allocation_limit;
         } catch (Exception $exception) {
@@ -431,6 +432,9 @@ class PterodactylClient
      */
     public function getAllocations(Node $node)
     {
+        // A node can have more allocations than fit on one page, so read them all. Otherwise it
+        // looks full when every allocation on the first page is assigned.
+        // fetchAllPages() handles request errors, 'data' keeps the format callers expect.
         return ['data' => $this->fetchAllPages("application/nodes/{$node->id}/allocations")];
     }
 
