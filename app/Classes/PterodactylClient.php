@@ -23,7 +23,12 @@ use App\Settings\ServerSettings;
 
 class PterodactylClient
 {
-    private int $per_page_limit = 200;
+    /**
+     * Pterodactyl 2.0 rejects any per_page above this.
+     */
+    public const MAX_PER_PAGE = 100;
+
+    private int $per_page_limit = self::MAX_PER_PAGE;
 
     private int $allocation_limit = 200;
 
@@ -43,7 +48,7 @@ class PterodactylClient
         try {
             $this->client = $this->client($ptero_settings);
             $this->application = $this->clientAdmin($ptero_settings);
-            $this->per_page_limit = $ptero_settings->per_page_limit;
+            $this->per_page_limit = min($ptero_settings->per_page_limit, self::MAX_PER_PAGE);
             $this->allocation_limit = $server_settings->allocation_limit;
         } catch (Exception $exception) {
             logger('Failed to construct Pterodactyl client, Settings table not available?', ['exception' => $exception]);
@@ -426,16 +431,7 @@ class PterodactylClient
      */
     public function getAllocations(Node $node)
     {
-        try {
-            $response = $this->application->get("application/nodes/{$node->id}/allocations?per_page={$this->per_page_limit}");
-        } catch (Exception $e) {
-            self::throwException($e->getMessage(), null, $e);
-        }
-        if ($response->failed()) {
-            self::throwForResponse('Failed to get allocations from pterodactyl -', $response);
-        }
-
-        return $response->json();
+        return ['data' => $this->fetchAllPages("application/nodes/{$node->id}/allocations")];
     }
 
     /**
