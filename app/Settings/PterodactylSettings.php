@@ -9,7 +9,7 @@ class PterodactylSettings extends Settings
     public string $panel_url = '';
     public string $admin_token = '';
     public string $user_token = '';
-    public int $per_page_limit = 50;
+    public int $per_page_limit = 100;
 
     public static function group(): string
     {
@@ -44,7 +44,7 @@ class PterodactylSettings extends Settings
             'panel_url' => 'required|string|url',
             'admin_token' => 'required|string',
             'user_token' => 'required|string',
-            'per_page_limit' => 'required|integer|min:1|max:10000',
+            'per_page_limit' => 'required|integer|min:1|max:100',
         ];
     }
 
