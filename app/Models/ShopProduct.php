@@ -92,30 +92,33 @@ class ShopProduct extends Model
         return $tax < 0 ? 0 : $tax;
     }
 
-    public function getPriceAfterDiscount()
+    public function getPriceAfterDiscount(): int
     {
-        $discountRate = PartnerDiscount::getDiscount() / 100;
-        $discountedPrice = $this->price * (1 - $discountRate);
+        $price = (int) $this->price;
+        $discountPercent = (int) PartnerDiscount::getDiscount();
 
-        return $discountedPrice;
+        return resolve(\App\Helpers\CurrencyHelper::class)->calculatePercentage($price, 100 - $discountPercent);
     }
 
     /**
      * @description Returns the tax as Number
      *
-     * @return float
+     * @return int
      */
-    public function getTaxValue()
+    public function getTaxValue(?int $price = null): int
     {
-        return $this->getPriceAfterDiscount() * $this->getTaxPercent() / 100;
+        $price ??= $this->getPriceAfterDiscount();
+        $taxBasisPoints = (int) round((float) $this->getTaxPercent() * 100);
+
+        return resolve(\App\Helpers\CurrencyHelper::class)->calculateBasisPoints($price, $taxBasisPoints);
     }
 
     /**
      * @description Returns the full price of a Product including tax
      *
-     * @return float
+     * @return int
      */
-    public function getTotalPrice()
+    public function getTotalPrice(): int
     {
         return $this->getPriceAfterDiscount() + $this->getTaxValue();
     }
