@@ -12,7 +12,6 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Redirect;
-use Stripe\Stripe;
 use Throwable;
 
 class StripeController
@@ -28,6 +27,10 @@ class StripeController
         $sessionId = $request->input('session_id');
         self::ensureAuthenticatedPaymentOwner($payment);
 
+        if ($payment->payment_method !== 'Stripe') {
+            abort(404);
+        }
+
         if ($payment->status === PaymentStatus::PAID) {
             return Redirect::route('home')->with('success', 'Your payment has already been processed!');
         }
@@ -39,39 +42,29 @@ class StripeController
             return Redirect::route('home')->with('error', 'Missing Stripe session details.');
         }
 
-        $stripeClient = StripeExtension::getStripeClient();
         try {
+            $stripeClient = StripeExtension::getStripeClient();
             $paymentSession = $stripeClient->checkout->sessions->retrieve($sessionId);
-
-            $sessionMetadataPaymentId = (string) ($paymentSession->metadata->payment_id ?? '');
-            $paymentIntentId = isset($paymentSession->payment_intent)
-                ? (string) $paymentSession->payment_intent
-                : null;
-
-            $intentMetadataPaymentId = '';
-            if (!empty($paymentIntentId)) {
-                $paymentIntent = $stripeClient->paymentIntents->retrieve($paymentIntentId);
-                $intentMetadataPaymentId = (string) ($paymentIntent->metadata->payment_id ?? '');
-            }
-
-            $resolvedPaymentId = $sessionMetadataPaymentId !== ''
-                ? $sessionMetadataPaymentId
-                : $intentMetadataPaymentId;
-
-            if ($resolvedPaymentId !== $payment->id) {
+            if (!StripeExtension::isCheckoutSessionForPayment($payment, $paymentSession)) {
                 Log::error('StripeSuccess payment id mismatch', [
                     'payment_id' => $payment->id,
-                    'resolved_payment_id' => $resolvedPaymentId,
                     'session_id' => $sessionId,
                 ]);
                 throw new Exception('Stripe checkout session does not match payment.');
             }
 
-            if ($paymentSession->status === 'complete') {
-                self::setPaymentProcessing($payment->id, $paymentIntentId);
-
-                return Redirect::route('home')->with('success', 'Payment received. We are confirming it now.');
+            if ($paymentSession->status !== 'expired'
+                && !StripeExtension::isCheckoutSessionValidForPayment($payment, $paymentSession)) {
+                Log::error('StripeSuccess session amount validation failed', [
+                    'payment_id' => $payment->id,
+                    'session_id' => $sessionId,
+                    'currency' => $paymentSession->currency ?? null,
+                    'amount_total' => $paymentSession->amount_total ?? null,
+                ]);
+                throw new Exception('Stripe checkout session amount does not match payment.');
             }
+
+            $paymentIntentId = StripeExtension::getCheckoutSessionPaymentIntentId($paymentSession);
 
             if ($paymentSession->status === 'expired') {
                 Log::warning('StripeSuccess session expired, canceling payment', [
@@ -81,6 +74,11 @@ class StripeController
                 self::setPaymentCanceled($payment->id, $paymentIntentId);
 
                 return Redirect::route('home')->with('info', __('Your payment has been canceled!'));
+            }
+
+            if ($paymentSession->payment_status === 'paid') {
+                self::completePayment($payment->id, $paymentIntentId);
+                return Redirect::route('home')->with('success', 'Your payment has been processed!');
             }
 
             self::setPaymentProcessing($payment->id, $paymentIntentId);
@@ -104,11 +102,9 @@ class StripeController
      */
     public function webhook(Request $request): JsonResponse
     {
-        Stripe::setApiKey(StripeExtension::getStripeSecret());
-
-        $endpointSecrets = StripeExtension::getStripeEndpointSecrets();
-        if (empty($endpointSecrets)) {
-            Log::error('Stripe webhook secret is not configured.');
+        $endpointSecret = StripeExtension::getStripeEndpointSecret();
+        if ($endpointSecret === null) {
+            Log::error('Stripe webhook signing secret is not configured for this environment.');
             return response()->json(['success' => false], 500);
         }
 
@@ -119,7 +115,7 @@ class StripeController
             return response()->json(['success' => false], 400);
         }
 
-        $event = StripeExtension::verifyWebhookSignature($payload, $sigHeader, $endpointSecrets);
+        $event = StripeExtension::verifyWebhookSignature($payload, $sigHeader, $endpointSecret);
         if ($event === null) {
             return response()->json(['success' => false], 400);
         }
