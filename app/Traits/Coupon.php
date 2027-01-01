@@ -100,7 +100,10 @@ trait Coupon
         $coupon = CouponModel::where('code', $couponCode)->first();
 
         if ($coupon->type === 'percentage') {
-            return $price - ($price * $coupon->value / 100);
+            $discount = resolve(\App\Helpers\CurrencyHelper::class)
+                ->calculatePercentage($price, (int) $coupon->value);
+
+            return max(0, $price - $discount);
         }
 
         if ($coupon->type === 'amount') {

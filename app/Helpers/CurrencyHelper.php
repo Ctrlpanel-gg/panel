@@ -53,6 +53,22 @@ class CurrencyHelper
         return (int)($amount * 1000);
     }
 
+    public function calculatePercentage(int $amount, int $percentage): int
+    {
+        $whole = intdiv($amount, 100);
+        $remainder = $amount % 100;
+
+        return ($whole * $percentage) + intdiv(($remainder * $percentage) + 50, 100);
+    }
+
+    public function calculateBasisPoints(int $amount, int $basisPoints): int
+    {
+        $whole = intdiv($amount, 10000);
+        $remainder = $amount % 10000;
+
+        return ($whole * $basisPoints) + intdiv(($remainder * $basisPoints) + 5000, 10000);
+    }
+
     public function formatToCurrency(int $amount, $currency_code, $locale = null)
     {
         $locale = $this->getEffectiveLocale($locale, false);

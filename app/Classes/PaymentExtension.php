@@ -63,7 +63,7 @@ abstract class PaymentExtension extends AbstractExtension
 
         if ($type === 'percent') {
             $percent = (float) ($feeValues['fee_percent'] ?? 0);
-            $fee = $totalPrice * $percent / 100;
+            $fee = self::currencyHelper()->calculateBasisPoints($totalPrice, (int) round($percent * 100));
 
             $min = (int) ($feeValues['fee_min'] ?? 0);
             $max = (int) ($feeValues['fee_max'] ?? 0);
@@ -192,6 +192,20 @@ abstract class PaymentExtension extends AbstractExtension
         }
 
         return ['available' => true, 'reason' => null];
+    }
+
+    /**
+     * Determines availability using the amount as stored by the application,
+     * in thousandths of a currency unit.
+     *
+     * @return array{available: bool, reason: string|null}
+     */
+    public static function isAvailableForCheckoutAmount(string $currencyCode, int $totalPrice): array
+    {
+        return static::isAvailableForCheckout(
+            $currencyCode,
+            (float) self::currencyHelper()->convertForDisplay($totalPrice)
+        );
     }
 
     /**
