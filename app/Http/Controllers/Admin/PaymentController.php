@@ -239,7 +239,8 @@ class PaymentController extends Controller
                     return $this->handleFreeProduct($shopProduct, $general_settings, $user_settings, $couponCode);
                 }
 
-                $taxValue = $discountedPrice * $shopProduct->getTaxPercent() / 100;
+                $discountedPrice = (int) $discountedPrice;
+                $taxValue = $shopProduct->getTaxValue($discountedPrice);
                 $subtotal = $discountedPrice + $taxValue;
 
                 $enabledPaymentGateways = [];
@@ -262,9 +263,9 @@ class PaymentController extends Controller
                     return redirect()->route('checkout', $shopProduct)->with('error', __('The selected payment gateway is unavailable'));
                 }
 
-                $availability = $paymentGatewayExtension::isAvailableForCheckout(
+                $availability = $paymentGatewayExtension::isAvailableForCheckoutAmount(
                     $shopProduct->currency_code,
-                    (float) app(CurrencyHelper::class)->convertForDisplay($subtotal)
+                    (int) $subtotal
                 );
                 if (!$availability['available']) {
                     return redirect()->route('checkout', $shopProduct)->with('error', $availability['reason']);
