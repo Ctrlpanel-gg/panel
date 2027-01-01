@@ -30,7 +30,7 @@ trait HandlesGatewayPayments
         DB::transaction(function () use ($paymentId, $gatewayPaymentId) {
             $payment = Payment::query()->whereKey($paymentId)->lockForUpdate()->firstOrFail();
 
-            if ($payment->status === PaymentStatus::PAID || $payment->status === PaymentStatus::CANCELED) {
+            if (in_array($payment->status, [PaymentStatus::PAID, PaymentStatus::CANCELED, PaymentStatus::REFUNDED], true)) {
                 return;
             }
 
@@ -54,7 +54,7 @@ trait HandlesGatewayPayments
         DB::transaction(function () use ($paymentId, $gatewayPaymentId) {
             $payment = Payment::query()->whereKey($paymentId)->lockForUpdate()->firstOrFail();
 
-            if ($payment->status === PaymentStatus::PAID || $payment->status === PaymentStatus::CANCELED) {
+            if (in_array($payment->status, [PaymentStatus::PAID, PaymentStatus::CANCELED, PaymentStatus::REFUNDED], true)) {
                 return;
             }
 
@@ -81,7 +81,7 @@ trait HandlesGatewayPayments
         DB::transaction(function () use ($paymentId, $gatewayPaymentId, &$paymentCompleted, &$fulfillmentPending) {
             $payment = Payment::query()->whereKey($paymentId)->lockForUpdate()->firstOrFail();
 
-            if ($payment->status === PaymentStatus::CANCELED) {
+            if (in_array($payment->status, [PaymentStatus::CANCELED, PaymentStatus::REFUNDED], true)) {
                 return;
             }
 
