@@ -76,11 +76,12 @@ trait HandlesGatewayPayments
     protected static function completePayment(string $paymentId, ?string $gatewayPaymentId = null): bool
     {
         $paymentCompleted = false;
+        $fulfillmentPending = false;
 
-        DB::transaction(function () use ($paymentId, $gatewayPaymentId, &$paymentCompleted) {
+        DB::transaction(function () use ($paymentId, $gatewayPaymentId, &$paymentCompleted, &$fulfillmentPending) {
             $payment = Payment::query()->whereKey($paymentId)->lockForUpdate()->firstOrFail();
 
-            if ($payment->status === PaymentStatus::PAID || $payment->status === PaymentStatus::CANCELED) {
+            if ($payment->status === PaymentStatus::CANCELED) {
                 return;
             }
 
@@ -92,92 +93,102 @@ trait HandlesGatewayPayments
                 $payment->payment_id = $gatewayPaymentId;
             }
 
-            $payment->status = PaymentStatus::PAID;
-            $payment->save();
-            $paymentCompleted = true;
+            if ($payment->status !== PaymentStatus::PAID) {
+                $payment->status = PaymentStatus::PAID;
+                $payment->save();
+                $paymentCompleted = true;
+
+                DB::table('payment_fulfillment_outbox')->insertOrIgnore([
+                    'payment_id' => $payment->id,
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+            } elseif ($payment->isDirty('payment_id')) {
+                $payment->save();
+            }
+
+            $fulfillmentPending = DB::table('payment_fulfillment_outbox')
+                ->where('payment_id', $payment->id)
+                ->exists();
         }, 5);
 
-        if (!$paymentCompleted) {
-            return false;
+        if (!$fulfillmentPending) {
+            return $paymentCompleted;
         }
 
         $payment = Payment::findOrFail($paymentId);
         $user = User::findOrFail($payment->user_id);
         $shopProduct = ShopProduct::findOrFail($payment->shop_item_product_id);
 
-        if ($payment->coupon_code) {
+        $dispatches = [
+            'coupon_event_dispatched_at' => $payment->coupon_code
+                ? fn () => event(new \App\Events\CouponUsedEvent($payment->coupon_code, $user))
+                : null,
+            'notification_dispatched_at' => fn () => $user->notify(new ConfirmPaymentNotification($payment)),
+            'payment_event_dispatched_at' => fn () => event(new PaymentEvent($user, $payment, $shopProduct)),
+            'credits_event_dispatched_at' => fn () => event(new UserUpdateCreditsEvent($user)),
+        ];
+
+        foreach ($dispatches as $dispatchedAtColumn => $dispatch) {
+            if ($dispatch === null) {
+                continue;
+            }
+
             try {
-                event(new \App\Events\CouponUsedEvent($payment->coupon_code, $user));
+                self::dispatchPaymentFulfillment($payment->id, $dispatchedAtColumn, $dispatch);
             } catch (Throwable $e) {
-                Log::error('Payment completion CouponUsedEvent dispatch failed.', [
+                Log::error('Payment completion handoff failed and remains retryable.', [
                     'payment_id' => $payment->id,
-                    'coupon_code' => $payment->coupon_code,
+                    'user_id' => $user->id,
+                    'gateway_payment_id' => $payment->payment_id,
+                    'handoff' => $dispatchedAtColumn,
                     'error' => $e->getMessage(),
+                    'exception' => get_class($e),
                 ]);
+
+                report($e);
+                throw $e;
             }
         }
 
-        $paymentEventDispatched = true;
-        $userUpdateCreditsEventDispatched = true;
+        return $paymentCompleted;
+    }
 
-        try {
-            $user->notify(new ConfirmPaymentNotification($payment));
-        } catch (Throwable $e) {
-            Log::error('Payment completion notification failed.', [
-                'payment_id' => $payment->id,
-                'user_id' => $user->id,
-                'gateway_payment_id' => $payment->payment_id,
-                'error' => $e->getMessage(),
-                'exception' => get_class($e),
-            ]);
+    /**
+     * @param  callable(): mixed  $dispatch
+     */
+    protected static function dispatchPaymentFulfillment(string $paymentId, string $dispatchedAtColumn, callable $dispatch): void
+    {
+        $allowedColumns = [
+            'coupon_event_dispatched_at',
+            'notification_dispatched_at',
+            'payment_event_dispatched_at',
+            'credits_event_dispatched_at',
+        ];
 
-            report($e);
+        if (!in_array($dispatchedAtColumn, $allowedColumns, true)) {
+            throw new \InvalidArgumentException('Invalid payment fulfillment outbox column');
         }
 
-        try {
-            event(new PaymentEvent($user, $payment, $shopProduct));
-        } catch (Throwable $e) {
-            $paymentEventDispatched = false;
+        DB::transaction(function () use ($paymentId, $dispatchedAtColumn, $dispatch) {
+            $outbox = DB::table('payment_fulfillment_outbox')
+                ->where('payment_id', $paymentId)
+                ->lockForUpdate()
+                ->first();
 
-            Log::error('Payment completion PaymentEvent dispatch failed.', [
-                'payment_id' => $payment->id,
-                'user_id' => $user->id,
-                'gateway_payment_id' => $payment->payment_id,
-                'error' => $e->getMessage(),
-                'exception' => get_class($e),
-            ]);
+            if (!$outbox || $outbox->{$dispatchedAtColumn} !== null) {
+                return;
+            }
 
-            report($e);
-        }
+            $dispatch();
 
-        try {
-            event(new UserUpdateCreditsEvent($user));
-        } catch (Throwable $e) {
-            $userUpdateCreditsEventDispatched = false;
-
-            Log::error('Payment completion UserUpdateCreditsEvent dispatch failed.', [
-                'payment_id' => $payment->id,
-                'user_id' => $user->id,
-                'gateway_payment_id' => $payment->payment_id,
-                'error' => $e->getMessage(),
-                'exception' => get_class($e),
-            ]);
-
-            report($e);
-        }
-
-        if (!$paymentEventDispatched || !$userUpdateCreditsEventDispatched) {
-            Log::critical('Payment marked as paid with incomplete post-payment dispatch.', [
-                'payment_id' => $payment->id,
-                'user_id' => $user->id,
-                'gateway_payment_id' => $payment->payment_id,
-                'payment_event_dispatched' => $paymentEventDispatched,
-                'user_update_credits_event_dispatched' => $userUpdateCreditsEventDispatched,
-                'action_required' => 'Check queue health and reconcile payment side effects if needed.',
-            ]);
-        }
-
-        return true;
+            DB::table('payment_fulfillment_outbox')
+                ->where('payment_id', $paymentId)
+                ->update([
+                    $dispatchedAtColumn => now(),
+                    'updated_at' => now(),
+                ]);
+        }, 5);
     }
 
     protected static function canAttachGatewayPaymentId(Payment $payment, ?string $gatewayPaymentId): bool
